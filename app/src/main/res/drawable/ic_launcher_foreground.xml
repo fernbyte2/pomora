@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- A: 绿叶番茄计时环。背景色由 adaptive-icon 的 background 层提供。 -->
+    <!-- 外围计时圆环 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFF8F6"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,37 A22,22 0 1,1 54,81 A22,22 0 1,1 54,37" />
+
+    <!-- 右上角浅色进度段 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFB8B4"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,37 A22,22 0 0,1 69.56,43.44" />
+
+    <!-- 两片绿叶：底部紧贴圆环外缘，不进入圆环内部，无枝柄 -->
+    <path
+        android:fillColor="#FF97C459"
+        android:pathData="M53.6,34.3 C49.2,34.7 45.2,32 45.5,26.8 C50.9,26.1 54.7,29.2 55.6,33.7 Z" />
+    <path
+        android:fillColor="#FF75B798"
+        android:pathData="M56,33.5 C58.2,28.8 63,26.8 67.4,28.8 C66.6,33.2 62.4,36 56,34.5 Z" />
+
+    <!-- 斜向指针与中心轴点 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFF8F6"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,59 L65,48" />
+    <path
+        android:fillColor="#FFFFF8F6"
+        android:pathData="M54,55.2 A3.8,3.8 0 1,0 54,62.8 A3.8,3.8 0 1,0 54,55.2 Z" />
+</vector>
