@@ -1,6 +1,5 @@
 package com.david.pomodoro
 
-import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
@@ -112,19 +111,13 @@ class DetailActivity : ComponentActivity() {
         ThemeMode.Dark -> true
     }
 
-    @Deprecated("Use the toolbar back action or the system back gesture instead.")
-    @SuppressLint("MissingSuperCall")
-    override fun onBackPressed() {
-        finishAfterTransition()
-    }
-
     companion object {
         const val EXTRA_DESTINATION = "com.david.pomodoro.detail_destination"
         const val EXTRA_RANGE = "com.david.pomodoro.stats_range"
         const val EXTRA_LICENSE_DOCUMENT = "com.david.pomodoro.license_document"
 
-        /** 与 PomodoroColors 的 background 对齐：浅色 #F3F3F3 / 深色 #000000。 */
-        private const val BACKGROUND_LIGHT = 0xFFF3F3F3.toInt()
+        /** 与 PomodoroColors 的 surface/background 对齐：浅色 #F7F7F7 / 深色 #000000。 */
+        private const val BACKGROUND_LIGHT = 0xFFF7F7F7.toInt()
         private const val BACKGROUND_DARK = 0xFF000000.toInt()
     }
 }
