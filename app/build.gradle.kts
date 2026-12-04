@@ -95,7 +95,9 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.4")
-    // miuix-blur 的 AAR 声明 minSdk 33；运行时按 SDK_INT 分支，低版本降级为半透明。
+    // 超椭圆裁切与背景（关于页 100dp 图标 squircleClip 等，对齐 HyperMusicCover）
+    implementation("top.yukonga.miuix.kmp:miuix-squircle-android:0.9.4")
+    // miuix-blur 的 AAR 声明 minSdk 33；运行时按 SDK_INT 分支，低版本降级为实色。
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
 
     // Compose BOM (aligned with Compose Multiplatform 1.12 used by Miuix 0.9.4)
