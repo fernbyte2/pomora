@@ -211,15 +211,6 @@ fun BlurredBar(
     }
 }
 
-@Composable
-fun BlurredPageBar(
-    backdrop: LayerBackdrop?,
-    enabled: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    BlurredBar(backdrop = backdrop, blurEnabled = enabled, content = content)
-}
-
 /**
  * 创建页面内容采样图层（先铺不透明 `surface` 底色再录内容，防止文字模糊向透明像素晕染）。
  * 当模糊关闭或 API < 33 时返回 `null`，不分配无用图层。
@@ -233,9 +224,6 @@ fun rememberBlurBackdrop(isBlurEnabled: Boolean = LocalBlurEnabled.current): Lay
         drawContent()
     }
 }
-
-@Composable
-fun rememberPageBackdrop(): LayerBackdrop? = rememberBlurBackdrop()
 
 /**
  * 宽屏下收窄到 [PageLayout.ContentMaxWidth] 并居中，窄屏占满宽度。

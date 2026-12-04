@@ -163,14 +163,17 @@ internal object AboutData {
             credits = listOf(
                 Credit(
                     name = "HyperMusicCover",
-                    summary = "OS3 动态背景（AGSL 着色器原样移植）、PageScaffold 骨架、" +
-                        "折叠工具与翻页弹簧 · AGPL-3.0",
+                    summary = "界面视觉目标、PageScaffold 骨架约定、折叠工具与翻页弹簧 · AGPL-3.0",
                     url = "https://github.com/zyl6932/HyperMusicCover",
                 ),
                 Credit(
+                    name = "HyperNavBar",
+                    summary = "顶栏渐进模糊、OS3 动态渐变背景、关于页滚动淡出与系统栏同步 · Apache-2.0",
+                    url = "https://github.com/HyperNavBar/HyperNavBar",
+                ),
+                Credit(
                     name = "HyperModifier",
-                    summary = "玻璃折射着色器、Deadliner 玻璃配方参数、悬浮 Tab 栏尺寸与动效、" +
-                        "关于页版式 · GPL-3.0",
+                    summary = "玻璃折射着色器、Deadliner 玻璃配方参数、悬浮 Tab 栏跟手交互 · GPL-3.0",
                     url = "https://github.com/AritxOnly/HyperModifier",
                 ),
                 Credit(
