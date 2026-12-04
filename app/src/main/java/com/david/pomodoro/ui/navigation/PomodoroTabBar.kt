@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,78 +25,99 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.semantics.Role
+import com.david.pomodoro.theme.isInMiuixDarkTheme
+import com.david.pomodoro.ui.glass.Glass
+import com.david.pomodoro.ui.glass.LocalBlurEnabled
+import com.david.pomodoro.ui.util.HmcStyleTokens
 import kotlinx.coroutines.launch
-import com.david.pomodoro.ui.glass.glassBackdrop
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.highlight.Highlight
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /**
- * 底部悬浮 Tab 栏，尺寸/排版/手势参考 HyperModifier 的 MiuixFloatingTabBar：
- *
- * - 54dp 高胶囊容器，内容 padding 6dp/3dp
- * - **Stacked 布局**：26dp 图标在上，10sp 文字在下
- * - 选中指示器胶囊随拖动跟手，带速度拉伸；松手用弹簧回弹
- * - 支持在指示器上左右拖动切换 Tab
+ * 底部悬浮模糊导航栏：
+ * - 外观材质、圆角（50dp）、25dp 纹理模糊、`Highlight.GlassStrokeMiddleLight/Dark`、
+ *   未选中透明度（0.4f）与无模糊实色 `surfaceContainer` 回退对齐 HyperMusicCover 默认悬浮导航栏；
+ * - 完整保留 `pageFraction` 实时跟手、指示器按住左右拖动切页、速度拉伸与弹簧回位交互内核。
  */
 object PomodoroTabBarDefaults {
-    val Height = 54.dp
-    val HorizontalContentPadding = 6.dp
-    val VerticalContentPadding = 3.dp
-    val IndicatorHorizontalOverflow = 3.dp
-    val MaximumWidth = 380.dp
-    val MaximumItemWidth = 80.dp
-    val TabIconSize = 26.dp
-    val ContainerShape: Shape = CircleShape
+    val Height: Dp = HmcStyleTokens.FloatingNavHeight
+    val HorizontalOutsidePadding: Dp = 36.dp
+    val HorizontalContentPadding: Dp = 6.dp
+    val VerticalContentPadding: Dp = 4.dp
+    val IndicatorHorizontalOverflow: Dp = 2.dp
+    val MaximumWidth: Dp = 340.dp
+    val MaximumItemWidth: Dp = 82.dp
+    val TabIconSize: Dp = 25.dp
+    val LabelFontSize = 11.sp
+    val ContainerShape: Shape = RoundedCornerShape(HmcStyleTokens.FloatingNavCornerRadius)
     val IndicatorShape: Shape = CircleShape
 
-    fun barWidth(itemCount: Int, availableWidth: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    fun barWidth(itemCount: Int, availableWidth: Dp): Dp =
         minOf(availableWidth, MaximumItemWidth * itemCount, MaximumWidth)
 }
 
 data class PomodoroTabItem(
     val key: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
 )
 
 /**
- * 底部悬浮 Tab 栏实际占用的高度（含外距与手势条），页面用它做底部留白，
- * 避免内容/按钮被栏挡住。滚动页内容仍可经过栏下，磨砂效果不受影响。
+ * 底部悬浮导航栏在一级页底部占用的安全留白高度，供列表与固定页留出净空。
  */
 val LocalBottomBarInset = staticCompositionLocalOf { 0.dp }
+
+private val FloatingNavShadowLight = Shadow(
+    radius = 10.dp,
+    color = Color.Black,
+    alpha = 0.12f,
+)
+
+private val FloatingNavShadowDark = Shadow(
+    radius = 10.dp,
+    color = Color.Black,
+    alpha = 0.24f,
+)
 
 @Composable
 fun PomodoroTabBar(
@@ -104,26 +126,34 @@ fun PomodoroTabBar(
     onItemSelected: (PomodoroTabItem) -> Unit,
     modifier: Modifier = Modifier,
     backdrop: LayerBackdrop? = null,
-    containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
-    /**
-     * 页面正在被拖动时，pager 的分数页码（0.0 → 3.0）。
-     *
-     * 返回 null 表示「没有在滑」，指示器回到 [selectedKey] 对应的格子；
-     * 返回数字则指示器直接跟到那个位置，横向滑动时 Tab 指示器跟着手指走，
-     * 松手由弹簧收尾 —— Tab 栏和页面内容在视觉上是一个整体，而不是各动各的。
-     */
+    isBlurEnabled: Boolean = LocalBlurEnabled.current,
     pageFraction: () -> Float? = { null },
 ) {
     if (items.isEmpty()) return
 
     val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-    val isDark = MiuixTheme.colorScheme.onSurface.luminance() > 0.5f
-    val contentColor = if (isDark) Color.White else Color.Black
+    val isDark = isInMiuixDarkTheme()
+    val blurActive = isBlurEnabled && Glass.supportsBlur && backdrop != null
+
+    val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
+    val baseContentColor = MiuixTheme.colorScheme.onSurfaceContainer
     val indicatorColor = if (isDark) {
-        Color.White.copy(alpha = 0.13f)
+        Color.White.copy(alpha = 0.12f)
     } else {
-        Color.Black.copy(alpha = 0.075f)
+        Color.Black.copy(alpha = 0.07f)
     }
+    val floatingHighlight = remember(isDark) {
+        if (isDark) Highlight.GlassStrokeMiddleDark else Highlight.GlassStrokeMiddleLight
+    }
+    val floatingShadow = if (isDark) FloatingNavShadowDark else FloatingNavShadowLight
+    val blurColors = BlurDefaults.blurColors(
+        blendColors = listOf(
+            BlendColorEntry(
+                color = surfaceContainer.copy(alpha = HmcStyleTokens.FloatingNavSurfaceAlpha),
+            ),
+        ),
+    )
+
     val motion = remember { TabMotionState(selectedIndex) }
     val motionScope = rememberCoroutineScope()
     var panelDragOffsetPx by remember { mutableFloatStateOf(0f) }
@@ -135,7 +165,7 @@ fun PomodoroTabBar(
 
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         val barWidth = PomodoroTabBarDefaults.barWidth(items.size, maxWidth)
         val density = LocalDensity.current
@@ -147,157 +177,161 @@ fun PomodoroTabBar(
             modifier = Modifier
                 .width(barWidth)
                 .height(PomodoroTabBarDefaults.Height)
-                .clip(PomodoroTabBarDefaults.ContainerShape)
+                .dropShadow(
+                    shape = PomodoroTabBarDefaults.ContainerShape,
+                    shadow = floatingShadow,
+                )
+                .then(
+                    if (blurActive) {
+                        Modifier.textureBlur(
+                            backdrop = backdrop,
+                            shape = PomodoroTabBarDefaults.ContainerShape,
+                            blurRadius = HmcStyleTokens.FloatingNavBlurRadius,
+                            colors = blurColors,
+                            highlight = floatingHighlight,
+                        )
+                    } else {
+                        // 关闭模糊或 API < 33 时使用不透明实色 surfaceContainer，杜绝半透明残影
+                        Modifier.background(
+                            color = surfaceContainer,
+                            shape = PomodoroTabBarDefaults.ContainerShape,
+                        )
+                    }
+                )
+                .clip(PomodoroTabBarDefaults.ContainerShape),
         ) {
-            // 玻璃层：drawBackdrop 采样背景 → onDrawSurface 叠半透明底色（与 HyperMusicCover 一致）。
-            // 打开折射：胶囊边缘变成环形透镜 + 方向性高光，背后滚动的文字不会在边缘留残影。
-            Box(
-                modifier = Modifier
-                    .width(barWidth)
-                    .height(PomodoroTabBarDefaults.Height)
-                    .glassBackdrop(
-                        backdrop = backdrop,
-                        shape = PomodoroTabBarDefaults.ContainerShape,
-                        tint = containerColor,
-                        blurRadiusDp = 24f,
-                        refraction = true
-                    )
-            )
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
                         horizontal = PomodoroTabBarDefaults.HorizontalContentPadding,
-                        vertical = PomodoroTabBarDefaults.VerticalContentPadding
-                    )
+                        vertical = PomodoroTabBarDefaults.VerticalContentPadding,
+                    ),
             ) {
-            val stretch = floatingTabStretch(
-                velocityPxPerSecond = motion.velocityPxPerSecond,
-                itemWidthPx = itemWidthPx
-            )
-            val transformOriginX = floatingTabTransformOriginX(
-                velocityPxPerSecond = motion.velocityPxPerSecond,
-                stretch = stretch
-            )
+                val stretch = floatingTabStretch(
+                    velocityPxPerSecond = motion.velocityPxPerSecond,
+                    itemWidthPx = itemWidthPx,
+                )
+                val transformOriginX = floatingTabTransformOriginX(
+                    velocityPxPerSecond = motion.velocityPxPerSecond,
+                    stretch = stretch,
+                )
 
-            // 指示器：跟手位移 + 速度拉伸
-            Box(
-                modifier = Modifier
-                    .offset {
-                        // 三路优先级：栏内拖动 > 页面滑动 > 选中态弹簧。
-                        // 读在 layout 里，滑动时每帧只重排版这一块，不会引起整栏重组。
-                        val fraction = if (motion.isDragging) null else pageFraction()
-                        val position = if (fraction != null) {
-                            fraction.coerceIn(0f, (items.size - 1).toFloat())
-                        } else {
-                            motion.visualPosition
-                        }
-                        IntOffset((itemWidthPx * position).roundToInt(), 0)
-                    }
-                    .width(itemWidth + PomodoroTabBarDefaults.IndicatorHorizontalOverflow * 2)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        scaleX = 1f + stretch
-                        scaleY = 1f
-                        transformOrigin = TransformOrigin(transformOriginX, 0.5f)
-                    }
-                    .clip(PomodoroTabBarDefaults.IndicatorShape)
-                    .background(indicatorColor)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(items.size, itemWidthPx) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            if (!motion.isEnabled) return@awaitEachGesture
-
-                            val indicatorStartPx = motion.visualPosition * itemWidthPx
-                            if (down.position.x !in indicatorStartPx..(indicatorStartPx + itemWidthPx)) {
-                                return@awaitEachGesture
-                            }
-
-                            motion.press()
-                            val downX = down.position.x
-                            val startPosition = motion.visualPosition
-                            val velocityTracker = VelocityTracker()
-                            velocityTracker.addPosition(down.uptimeMillis, down.position)
-                            var dragging = false
-                            var cancelled = false
-
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change == null) {
-                                    cancelled = true
-                                    break
-                                }
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                val totalDragPx = change.position.x - downX
-                                if (!dragging && abs(totalDragPx) > viewConfiguration.touchSlop) {
-                                    dragging = true
-                                    motion.startDrag()
-                                }
-                                if (dragging) {
-                                    change.consume()
-                                    panelDragOffsetPx = totalDragPx
-                                    motion.dragTo(
-                                        positionInTabs = startPosition + totalDragPx / itemWidthPx,
-                                        tabCount = items.size,
-                                        velocityPxPerSecond = velocityTracker.calculateVelocity().x
-                                    )
-                                }
-                                if (!change.pressed) break
-                            }
-
-                            if (dragging && !cancelled) {
-                                val targetIndex = resolveTabTarget(
-                                    position = motion.visualPosition,
-                                    tabCount = items.size
-                                )
-                                motion.finishGesture(targetIndex)
-                                motionScope.launch { motion.settleTo(targetIndex) }
-                                onItemSelected(items[targetIndex])
+                // 选中胶囊指示器：栏内拖拽 > Pager 横滑分数页码 > 弹簧落位
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            val fraction = if (motion.isDragging) null else pageFraction()
+                            val position = if (fraction != null) {
+                                fraction.coerceIn(0f, (items.size - 1).toFloat())
                             } else {
-                                motion.cancelGesture()
-                                if (cancelled) {
-                                    motionScope.launch { motion.settleTo(selectedIndex) }
+                                motion.visualPosition
+                            }
+                            IntOffset((itemWidthPx * position).roundToInt(), 0)
+                        }
+                        .width(itemWidth + PomodoroTabBarDefaults.IndicatorHorizontalOverflow * 2)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = 1f + stretch
+                            scaleY = 1f
+                            transformOrigin = TransformOrigin(transformOriginX, 0.5f)
+                        }
+                        .clip(PomodoroTabBarDefaults.IndicatorShape)
+                        .background(indicatorColor),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(items.size, itemWidthPx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (!motion.isEnabled) return@awaitEachGesture
+
+                                val indicatorStartPx = motion.visualPosition * itemWidthPx
+                                if (down.position.x !in indicatorStartPx..(indicatorStartPx + itemWidthPx)) {
+                                    return@awaitEachGesture
+                                }
+
+                                motion.press()
+                                val downX = down.position.x
+                                val startPosition = motion.visualPosition
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
+                                var dragging = false
+                                var cancelled = false
+
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    val totalDragPx = change.position.x - downX
+                                    if (!dragging && abs(totalDragPx) > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                        motion.startDrag()
+                                    }
+                                    if (dragging) {
+                                        change.consume()
+                                        panelDragOffsetPx = totalDragPx
+                                        motion.dragTo(
+                                            positionInTabs = startPosition + totalDragPx / itemWidthPx,
+                                            tabCount = items.size,
+                                            velocityPxPerSecond = velocityTracker.calculateVelocity().x,
+                                        )
+                                    }
+                                    if (!change.pressed) break
+                                }
+
+                                if (dragging && !cancelled) {
+                                    val targetIndex = resolveTabTarget(
+                                        position = motion.visualPosition,
+                                        tabCount = items.size,
+                                    )
+                                    motion.finishGesture(targetIndex)
+                                    motionScope.launch { motion.settleTo(targetIndex) }
+                                    onItemSelected(items[targetIndex])
+                                } else {
+                                    motion.cancelGesture()
+                                    if (cancelled) {
+                                        motionScope.launch { motion.settleTo(selectedIndex) }
+                                    }
+                                }
+
+                                val releasedOffset = panelDragOffsetPx
+                                motionScope.launch {
+                                    panelOffset.snapTo(releasedOffset)
+                                    panelDragOffsetPx = 0f
+                                    panelOffset.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                            visibilityThreshold = 0.5f,
+                                        ),
+                                    )
                                 }
                             }
-
-                            val releasedOffset = panelDragOffsetPx
-                            motionScope.launch {
-                                panelOffset.snapTo(releasedOffset)
-                                panelDragOffsetPx = 0f
-                                panelOffset.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium,
-                                        visibilityThreshold = 0.5f
-                                    )
-                                )
-                            }
                         }
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { index, item ->
+                        TabItemContent(
+                            item = item,
+                            selected = index == selectedIndex,
+                            baseContentColor = baseContentColor,
+                            onClick = { onItemSelected(item) },
+                            modifier = Modifier
+                                .width(itemWidth)
+                                .fillMaxHeight(),
+                        )
                     }
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEachIndexed { index, item ->
-                    TabItemContent(
-                        item = item,
-                        selected = index == selectedIndex,
-                        contentColor = contentColor,
-                        onClick = { onItemSelected(item) },
-                        modifier = Modifier
-                            .width(itemWidth)
-                            .fillMaxHeight()
-                    )
                 }
-            }
             }
         }
     }
@@ -307,15 +341,23 @@ fun PomodoroTabBar(
 private fun TabItemContent(
     item: PomodoroTabItem,
     selected: Boolean,
-    contentColor: Color,
+    baseContentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val animatedColor by animateColorAsState(
-        targetValue = if (selected) contentColor else contentColor.copy(alpha = 0.55f),
-        label = "tab_content_color"
-    )
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val targetAlpha = when {
+        isPressed && selected -> NavigationBarDefaults.SelectedPressedAlpha
+        isPressed && !selected -> NavigationBarDefaults.UnselectedPressedAlpha
+        selected -> 1f
+        else -> HmcStyleTokens.NavUnselectedAlpha
+    }
+    val animatedColor by animateColorAsState(
+        targetValue = baseContentColor.copy(alpha = baseContentColor.alpha * targetAlpha),
+        label = "tab_content_color",
+    )
 
     Column(
         modifier = modifier
@@ -325,31 +367,32 @@ private fun TabItemContent(
                 role = Role.Tab,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
             )
             .padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
     ) {
         Icon(
             imageVector = item.icon,
-            contentDescription = item.label,
+            // 旁边已有可见文字标签，图标本身不再重复播报无障碍描述（与 Miuix NavigationBarItem 一致）
+            contentDescription = null,
             tint = animatedColor,
-            modifier = Modifier.size(PomodoroTabBarDefaults.TabIconSize)
+            modifier = Modifier.size(PomodoroTabBarDefaults.TabIconSize),
         )
         Text(
             text = item.label,
             color = animatedColor,
-            fontSize = 10.sp,
-            lineHeight = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = PomodoroTabBarDefaults.LabelFontSize,
+            lineHeight = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-// --- 手势/动效工具（对齐 HyperModifier 的 FloatingTabMotion）---
+// --- 手势/动效工具 ---
 
 private const val MAX_STRETCH = 0.18f
 private const val FULL_STRETCH_TABS_PER_SECOND = 8f
@@ -430,8 +473,8 @@ private class TabMotionState(initialIndex: Int) {
             targetValue = index.toFloat(),
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
+                stiffness = Spring.StiffnessMediumLow,
+            ),
         )
     }
 
