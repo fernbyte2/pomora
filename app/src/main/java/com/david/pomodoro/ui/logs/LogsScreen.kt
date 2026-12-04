@@ -78,7 +78,7 @@ fun LogsScreen(onBack: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)
             )
         }
 

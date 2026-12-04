@@ -10,12 +10,13 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.david.pomodoro.PomodoroApplication
 import com.david.pomodoro.service.PhaseAlerter
@@ -30,12 +31,6 @@ import kotlin.math.roundToInt
 
 /**
  * 响铃设置二级页：响铃/振动开关、耳机模式、铃声选择、音量、振动波形。
- *
- * 对标 Tomato 的 AlarmSettings。三块都照它的做法：
- * - 铃声选择直接拉 `RingtoneManager.ACTION_RINGTONE_PICKER`，不自己造列表；
- * - 耳机模式不改路由，只把 AudioAttributes 从 USAGE_ALARM 换成 USAGE_MEDIA，
- *   于是声音跟着媒体音量、跟着耳机走 —— 图书馆里不外放就靠它；
- * - 振动拆成「时长 / 间隔 / 强度」三个滑块，强度只在马达支持时才出现。
  */
 @Composable
 fun AlarmSettingsScreen(onBack: () -> Unit) {
@@ -54,7 +49,6 @@ fun AlarmSettingsScreen(onBack: () -> Unit) {
     val hasVibrator = vibrator != null
     val hasAmplitudeControl = vibrator?.hasAmplitudeControl() == true
 
-    // 离开本页时把试听的声音和振动一起掐掉，否则试听会跟着用户走到别的页面。
     DisposableEffect(Unit) {
         onDispose { PhaseAlerter.stopAll(context) }
     }
@@ -63,9 +57,13 @@ fun AlarmSettingsScreen(onBack: () -> Unit) {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val picked = result.data
-                ?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            // 用户可能选「静音」，此时 uri 为 null，落盘后回落到系统默认闹铃。
+            val picked = result.data?.let { data ->
+                IntentCompat.getParcelableExtra(
+                    data,
+                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                    Uri::class.java,
+                )
+            }
             app.setRingtoneUri(picked?.toString())
         }
     }
@@ -89,130 +87,129 @@ fun AlarmSettingsScreen(onBack: () -> Unit) {
     }
 
     PageScaffold(title = "响铃", onBack = onBack) {
-        item(key = "alarm") {
-            Column {
-                SmallTitle("提醒")
-                Card(modifier = Modifier.nextCard()) {
-                    SwitchPreference(
-                        title = "阶段结束响铃",
-                        summary = "专注或休息走完时播放铃声",
-                        checked = ringEnabled,
-                        onCheckedChange = { app.setRingEnabled(it) }
-                    )
-                    SwitchPreference(
-                        title = "耳机模式",
-                        summary = "只用媒体音量、跟随耳机；耳机拔掉时音量会掉到媒体音量而不是闹铃音量",
-                        checked = headphoneMode,
-                        onCheckedChange = { app.setHeadphoneMode(it) }
-                    )
-                    if (hasVibrator) {
-                        SwitchPreference(
-                            title = "阶段结束振动",
-                            summary = "响铃之外再振一下，静音时也能察觉",
-                            checked = vibrateEnabled,
-                            onCheckedChange = { app.setVibrateEnabled(it) }
-                        )
-                    }
-                }
-
-                SmallTitle("铃声")
-                Card(modifier = Modifier.nextCard()) {
-                    ArrowPreference(
-                        title = "铃声",
-                        summary = "当前：${ringtoneLabel(context, ringtoneUri)}",
-                        onClick = { openPicker() }
-                    )
-                    ArrowPreference(
-                        title = "试听",
-                        summary = if (headphoneMode) "按媒体音量播放一遍" else "按闹铃音量播放一遍",
-                        onClick = {
-                            PhaseAlerter.previewRingtone(
-                                context = context,
-                                ringtoneUri = ringtoneUri,
-                                volume = ringVolume,
-                                headphoneMode = headphoneMode
-                            )
-                        }
-                    )
-                }
-
-                SmallTitle("音量")
-                Card(modifier = Modifier.nextCard()) {
-                    DurationSlider(
-                        title = "铃声音量",
-                        value = ringVolume.toFloat(),
-                        valueRange = 0f..100f,
-                        // 5% 一档：连续拖动没意义，还会每帧改系统音量。
-                        steps = 100 / 5 - 1,
-                        valueText = { "${it.roundToInt()}%" },
-                        onCommit = { app.setRingVolume(it.roundToInt()) }
-                    )
-                }
-
+        item(key = "alert") {
+            SmallTitle("提醒")
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                SwitchPreference(
+                    title = "阶段结束响铃",
+                    summary = "专注或休息走完时播放铃声",
+                    checked = ringEnabled,
+                    onCheckedChange = { app.setRingEnabled(it) },
+                )
+                SwitchPreference(
+                    title = "耳机模式",
+                    summary = "只用媒体音量、跟随耳机；耳机拔掉时音量会掉到媒体音量而不是闹铃音量",
+                    checked = headphoneMode,
+                    onCheckedChange = { app.setHeadphoneMode(it) },
+                )
                 if (hasVibrator) {
-                    SmallTitle("振动")
-                    Card(modifier = Modifier.nextCard()) {
-                        DurationSlider(
-                            title = "振动时长",
-                            value = (vibrationOnMillis / 1_000f),
-                            valueRange = (AppSettings.MIN_VIBRATION_MILLIS / 1_000f)..5f,
-                            // 0.1 秒一档：10ms 的精度对手感没有意义，但滑块的格数会多到拖不动。
-                            steps = ((5f - AppSettings.MIN_VIBRATION_MILLIS / 1_000f) * 10f)
-                                .roundToInt() - 1,
-                            valueText = { formatSeconds(it) },
-                            onCommit = {
-                                app.setVibrationOnMillis((it * 1_000f).roundToInt().toLong())
-                            }
+                    SwitchPreference(
+                        title = "阶段结束振动",
+                        summary = "响铃之外再振一下，静音时也能察觉",
+                        checked = vibrateEnabled,
+                        onCheckedChange = { app.setVibrateEnabled(it) },
+                    )
+                }
+            }
+        }
+
+        item(key = "ringtone") {
+            SmallTitle("铃声")
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                ArrowPreference(
+                    title = "铃声",
+                    summary = "当前：${ringtoneLabel(context, ringtoneUri)}",
+                    onClick = { openPicker() },
+                )
+                ArrowPreference(
+                    title = "试听",
+                    summary = if (headphoneMode) "按媒体音量播放一遍" else "按闹铃音量播放一遍",
+                    onClick = {
+                        PhaseAlerter.previewRingtone(
+                            context = context,
+                            ringtoneUri = ringtoneUri,
+                            volume = ringVolume,
+                            headphoneMode = headphoneMode,
                         )
+                    },
+                )
+            }
+        }
+
+        item(key = "volume") {
+            SmallTitle("音量")
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                DurationSlider(
+                    title = "铃声音量",
+                    value = ringVolume.toFloat(),
+                    valueRange = 0f..100f,
+                    steps = 100 / 5 - 1,
+                    valueText = { "${it.roundToInt()}%" },
+                    onCommit = { app.setRingVolume(it.roundToInt()) },
+                )
+            }
+        }
+
+        if (hasVibrator) {
+            item(key = "vibration") {
+                SmallTitle("振动")
+                Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                    DurationSlider(
+                        title = "振动时长",
+                        value = (vibrationOnMillis / 1_000f),
+                        valueRange = (AppSettings.MIN_VIBRATION_MILLIS / 1_000f)..5f,
+                        steps = ((5f - AppSettings.MIN_VIBRATION_MILLIS / 1_000f) * 10f)
+                            .roundToInt() - 1,
+                        valueText = { formatSeconds(it) },
+                        onCommit = {
+                            app.setVibrationOnMillis((it * 1_000f).roundToInt().toLong())
+                        },
+                    )
+                    DurationSlider(
+                        title = "振动间隔",
+                        value = (vibrationOffMillis / 1_000f),
+                        valueRange = (AppSettings.MIN_VIBRATION_MILLIS / 1_000f)..5f,
+                        steps = ((5f - AppSettings.MIN_VIBRATION_MILLIS / 1_000f) * 10f)
+                            .roundToInt() - 1,
+                        valueText = { formatSeconds(it) },
+                        onCommit = {
+                            app.setVibrationOffMillis((it * 1_000f).roundToInt().toLong())
+                        },
+                    )
+                    if (hasAmplitudeControl) {
                         DurationSlider(
-                            title = "振动间隔",
-                            value = (vibrationOffMillis / 1_000f),
-                            valueRange = (AppSettings.MIN_VIBRATION_MILLIS / 1_000f)..5f,
-                            steps = ((5f - AppSettings.MIN_VIBRATION_MILLIS / 1_000f) * 10f)
-                                .roundToInt() - 1,
-                            valueText = { formatSeconds(it) },
-                            onCommit = {
-                                app.setVibrationOffMillis((it * 1_000f).roundToInt().toLong())
-                            }
-                        )
-                        if (hasAmplitudeControl) {
-                            DurationSlider(
-                                title = "振动强度",
-                                value = if (vibrationAmplitude < 0) {
-                                    255f
-                                } else {
-                                    vibrationAmplitude.toFloat()
-                                },
-                                valueRange = 2f..255f,
-                                steps = 253 - 1,
-                                valueText = { amplitude ->
-                                    // 存的是 -1（跟随系统）时滑块的起点落在最右端，
-                                    // 一拖就变成具体值，所以读数统一按百分比显示。
-                                    "${(amplitude * 100f / 255f).roundToInt()}%"
-                                },
-                                onCommit = { app.setVibrationAmplitude(it.roundToInt()) }
-                            )
-                        }
-                        ArrowPreference(
-                            title = "试听振动",
-                            summary = "按当前波形振一轮",
-                            onClick = {
-                                PhaseAlerter.previewVibration(
-                                    context = context,
-                                    onMillis = vibrationOnMillis,
-                                    offMillis = vibrationOffMillis,
-                                    amplitude = vibrationAmplitude
-                                )
-                            }
+                            title = "振动强度",
+                            value = if (vibrationAmplitude < 0) {
+                                255f
+                            } else {
+                                vibrationAmplitude.toFloat()
+                            },
+                            valueRange = 2f..255f,
+                            steps = 253 - 1,
+                            valueText = { amplitude ->
+                                "${(amplitude * 100f / 255f).roundToInt()}%"
+                            },
+                            onCommit = { app.setVibrationAmplitude(it.roundToInt()) },
                         )
                     }
+                    ArrowPreference(
+                        title = "试听振动",
+                        summary = "按当前波形振一轮",
+                        onClick = {
+                            PhaseAlerter.previewVibration(
+                                context = context,
+                                onMillis = vibrationOnMillis,
+                                offMillis = vibrationOffMillis,
+                                amplitude = vibrationAmplitude,
+                            )
+                        },
+                    )
                 }
             }
         }
     }
 }
 
-/** 把毫秒级的滑块值读成「1.2 秒」；整数秒省掉小数位，读数更干净。 */
 private fun formatSeconds(seconds: Float): String {
     val rounded = (seconds * 10f).roundToInt() / 10f
     return if (rounded % 1f == 0f) {
@@ -222,12 +219,6 @@ private fun formatSeconds(seconds: Float): String {
     }
 }
 
-/**
- * 取系统振动器；没有马达的设备返回 null，界面上整块振动设置就不出现。
- *
- * API 31 起 Vibrator 要从 VibratorManager 拿，直接 `getSystemService(Vibrator::class)`
- * 在部分 ROM 上会返回 null。
- */
 private fun rememberVibrator(context: Context): Vibrator? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
@@ -237,7 +228,6 @@ private fun rememberVibrator(context: Context): Vibrator? =
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-/** 把铃声 URI 换成可读名字；拿不到就说明是默认铃声。 */
 private fun ringtoneLabel(context: Context, ringtoneUri: String?): String {
     if (ringtoneUri == null) return "系统默认闹钟"
     return runCatching {

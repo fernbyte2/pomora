@@ -1,8 +1,8 @@
 package com.david.pomodoro
 
 import android.content.res.Configuration
-import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,8 +62,9 @@ class DetailActivity : ComponentActivity() {
         // 窗口在 Compose 第一帧之前就已经在播放滑入动画。先把窗口底色刷成主题背景色，
         // 否则深色模式下会有一瞬 Material.Light 的白底从滑入的内容后面透出来。
         enableEdgeToEdge()
-        window.statusBarColor = AndroidColor.TRANSPARENT
-        window.navigationBarColor = AndroidColor.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         window.setBackgroundDrawable(
             ColorDrawable(if (resolveDark()) BACKGROUND_DARK else BACKGROUND_LIGHT)
         )

@@ -1,7 +1,8 @@
 package com.david.pomodoro.ui.about
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -14,8 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.david.pomodoro.ui.util.PageScaffold
+import com.david.pomodoro.ui.util.firstCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,16 +61,15 @@ fun LicenseTextScreen(document: LicenseDocument, onBack: () -> Unit) {
         val blocks = paragraphs
         if (blocks == null) {
             item(key = "loading") {
-                Text(
-                    text = "正在读取许可证全文…",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                )
+                Card(modifier = Modifier.firstCard().fillMaxWidth()) {
+                    BasicComponent(summary = "正在读取许可证全文…")
+                }
             }
         } else {
+            item(key = "head") {
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             items(blocks.size, key = { "p$it" }) { index ->
-                // 许可证正文允许长按复制，方便用户把条款贴到别处。
                 SelectionContainer {
                     Text(
                         text = blocks[index],
@@ -74,12 +77,12 @@ fun LicenseTextScreen(document: LicenseDocument, onBack: () -> Unit) {
                         color = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                            .padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                 }
             }
             item(key = "tail") {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {}
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }

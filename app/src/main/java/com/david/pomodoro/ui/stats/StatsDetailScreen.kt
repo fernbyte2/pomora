@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.david.pomodoro.ui.util.PageScaffold
+import com.david.pomodoro.ui.util.firstCard
 import com.david.pomodoro.ui.util.nextCard
 import com.david.pomodoro.util.formatMinutesText
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,7 @@ fun StatsDetailScreen(
         item(key = "summary") {
             Row(
                 modifier = Modifier
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+                    .firstCard()
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -81,7 +82,7 @@ fun StatsDetailScreen(
         }
 
         item(key = "chart") {
-            Card(modifier = Modifier.nextCard()) {
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
                 Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
                     Text(
                         text = if (range == StatsRange.Year) "每周专注" else "每日专注",
@@ -101,7 +102,7 @@ fun StatsDetailScreen(
         }
 
         item(key = "hourly") {
-            Card(modifier = Modifier.nextCard()) {
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
                 Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
                     Text(
                         text = "时段分布",
@@ -126,7 +127,7 @@ fun StatsDetailScreen(
         }
 
         item(key = "ratio") {
-            Card(modifier = Modifier.nextCard()) {
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
                 Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp)) {
                     Text(
                         text = "专注 / 休息比例",

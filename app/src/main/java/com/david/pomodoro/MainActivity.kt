@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         requestNotificationPermissionIfNeeded()
         // 配置变更（旋转、深色切换）时没有启动图可留，硬等就是用户白等的延迟。
         holdSplashUntilContentIsReady(splashIsShowing = savedInstanceState == null)

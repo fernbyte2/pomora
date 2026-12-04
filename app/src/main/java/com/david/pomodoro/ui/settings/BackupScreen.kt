@@ -23,6 +23,7 @@ import com.david.pomodoro.ui.util.PageScaffold
 import com.david.pomodoro.ui.util.nextCard
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -113,47 +114,40 @@ fun BackupScreen(onBack: () -> Unit) {
 
     PageScaffold(title = "备份与恢复", onBack = onBack) {
         item(key = "backup") {
-            Column {
-                SmallTitle("备份")
-                Card(modifier = Modifier.nextCard()) {
-                    ArrowPreference(
-                        title = "导出备份",
-                        summary = if (busy) "正在导出…" else "把全部任务与专注记录保存成 JSON 文件",
-                        enabled = !busy,
-                        endActions = if (busy) {
-                            { BusyIndicator() }
-                        } else {
-                            // endActions 是 non-null 的 RowScope 扩展 Lambda，不能给 null，
-                            // 不占位时给一个空实现。
-                            {}
-                        },
-                        onClick = {
-                            if (!busy) exportLauncher.launch(defaultBackupFileName())
-                        },
-                    )
-                }
+            SmallTitle("备份")
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                ArrowPreference(
+                    title = "导出备份",
+                    summary = if (busy) "正在导出…" else "把全部任务与专注记录保存成 JSON 文件",
+                    enabled = !busy,
+                    endActions = if (busy) {
+                        { BusyIndicator() }
+                    } else {
+                        {}
+                    },
+                    onClick = {
+                        if (!busy) exportLauncher.launch(defaultBackupFileName())
+                    },
+                )
             }
         }
 
         item(key = "restore") {
-            Column {
-                SmallTitle("恢复")
-                Card(modifier = Modifier.nextCard()) {
-                    ArrowPreference(
-                        title = "从备份恢复",
-                        summary = if (busy) "正在恢复…" else "用备份文件覆盖当前全部数据",
-                        enabled = !busy,
-                        endActions = if (busy) {
-                            { BusyIndicator() }
-                        } else {
-                            {}
-                        },
-                        onClick = {
-                            // 破坏性操作：先选文件，再让用户确认一次，确认后才真正写库。
-                            if (!busy) importLauncher.launch(IMPORT_MIME_TYPES)
-                        },
-                    )
-                }
+            SmallTitle("恢复")
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                ArrowPreference(
+                    title = "从备份恢复",
+                    summary = if (busy) "正在恢复…" else "用备份文件覆盖当前全部数据",
+                    enabled = !busy,
+                    endActions = if (busy) {
+                        { BusyIndicator() }
+                    } else {
+                        {}
+                    },
+                    onClick = {
+                        if (!busy) importLauncher.launch(IMPORT_MIME_TYPES)
+                    },
+                )
             }
         }
 
@@ -233,9 +227,14 @@ private fun ImportConfirmDialog(
             )
             Button(
                 onClick = onConfirm,
+                colors = ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = "继续", style = MiuixTheme.textStyles.button)
+                Text(
+                    text = "继续",
+                    style = MiuixTheme.textStyles.button,
+                    color = MiuixTheme.colorScheme.onPrimary,
+                )
             }
         }
     }
