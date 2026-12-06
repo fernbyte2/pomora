@@ -10,8 +10,8 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-1.12.1-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-orange)](./LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/fernbyte2/Pomora/total?label=Downloads&logo=github&logoColor=green&cacheSeconds=3600)](https://github.com/fernbyte2/Pomora/releases)
-[![Stars](https://img.shields.io/github/stars/fernbyte2/Pomora?label=Stars&logo=github&logoColor=yellow&cacheSeconds=3600)](https://github.com/fernbyte2/Pomora/stargazers)
+[![Downloads](https://img.shields.io/github/downloads/fernbyte2/pomora/total?label=Downloads&logo=github&logoColor=green&cacheSeconds=3600)](https://github.com/fernbyte2/pomora/releases)
+[![Stars](https://img.shields.io/github/stars/fernbyte2/pomora?label=Stars&logo=github&logoColor=yellow&cacheSeconds=3600)](https://github.com/fernbyte2/pomora/stargazers)
 
 </div>
 
@@ -107,7 +107,7 @@ Pomora 是一个**番茄工作法计时器**，界面沿用了 Xiaomi HyperOS �
 需要 JDK 21 与 Android SDK（`compileSdk 37`、`build-tools 36.0.0`）。
 
 ```bash
-git clone https://github.com/fernbyte2/Pomora.git
+git clone https://github.com/fernbyte2/pomora.git
 cd Pomora
 ./gradlew :app:assembleDebug
 ```
@@ -194,12 +194,12 @@ app/src/main/java/io/github/fernbyte2/pomora/
 > 移植自其它仓库的源文件（OS3 背景、AGSL 折射着色器）在 [NOTICE](./NOTICE) 里按法律归属单独列明，与这份致谢名单是两回事。
 
 <div align="center">
-<a href="https://www.star-history.com/#fernbyte2/Pomora&Date">
+<a href="https://www.star-history.com/#fernbyte2/pomora&Date">
 
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=fernbyte2/pomora&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=fernbyte2/pomora&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=fernbyte2/pomora&type=Date" />
  </picture>
 
 </a>
