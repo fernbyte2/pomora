@@ -178,7 +178,7 @@ The original code in this project is released under the **GNU Affero General Pub
 It is AGPL rather than MIT because the project ports the OS3 animated gradient background from [HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) (AGPL-3.0) and the AGSL capsule refraction shader from [HyperModifier](https://github.com/AritxOnly/HyperModifier) (GPL-3.0). Copyleft requires the overall distribution to carry whichever upstream license is strictest, and to ship complete source alongside the binary.
 
 - Files based on or adapted from third-party projects retain their original license and file headers; see [NOTICE](./NOTICE) for the exact scope.
-- Third-party components include AGPL-3.0 (OS3 background files derived from HyperMusicCover), GPL-3.0 (the refraction shader derived from HyperModifier, plus Tomato as a reference for the timer model and stats methodology), Apache-2.0 (HyperNavBar, Miuix, AndroidLiquidGlass, and the AndroidX / Kotlin stack), and MIT (Deadliner's glass recipe scales).
+- Third-party components include AGPL-3.0 (OS3 background files derived from HyperMusicCover), GPL-3.0 (the refraction shader derived from HyperModifier, plus Tomato as a reference for the timer model and stats methodology), Apache-2.0 (HyperNavBar, Miuix, AndroidLiquidGlass, and the AndroidX / Kotlin stack), and LGPL-2.1 (Deadliner's glass recipe scales).
 - As required by AGPL-3.0, anyone distributing this project or a modified version must also provide the complete corresponding source code.
 - The in-app "About → Third-party licenses" page lists every open-source project bundled with the app, with license texts available offline.
 
@@ -189,6 +189,8 @@ This app stands on the shoulders of the projects below. The full list is in the 
 - [HyperNavBar](https://github.com/HyperNavBar/HyperNavBar) — top bar progressive blur, OS3 animated gradient background, About scroll fade, and system bar icon sync
 - [Miuix](https://github.com/compose-miuix-ui/miuix) — UI components, icons, progressive blur, floating tab bar, and back gesture
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — the glass refraction algorithm for the capsule lens
+- [HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) — HyperOS style references: card layout, gradient background, and detail-page transitions
+- [HyperModifier](https://github.com/AritxOnly/HyperModifier) — capsule-lens refraction approach and motion feel
 - [Tomato](https://github.com/nsh07/Tomato) — timer state machine, phase model, stats methodology, and settings hierarchy
 - [Deadliner](https://github.com/AritxOnly/Deadliner) — the original glass recipe scales
 

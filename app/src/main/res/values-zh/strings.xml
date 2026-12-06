@@ -251,7 +251,7 @@
     <string name="about_version_title">版本</string>
     <string name="about_package_title">包名</string>
     <string name="about_credits_title">致谢</string>
-    <string name="about_credits_summary">HyperNavBar、MIUIX、AndroidLiquidGlass、Tomato 等项目的取用清单</string>
+    <string name="about_credits_summary">HyperNavBar、MIUIX、AndroidLiquidGlass、HyperMusicCover、HyperModifier、Tomato 等项目的取用清单</string>
     <string name="about_license_summary">本应用以 AGPL-3.0 发布 · 点击查看全文</string>
     <string name="about_third_party_licenses_title">第三方许可证</string>
     <string name="about_third_party_licenses_summary">查看所用开源组件的版本与许可证</string>
@@ -265,7 +265,9 @@
     <string name="credit_miuix_summary">界面组件、图标、渐进模糊、悬浮 Tab 栏与返回手势 · Apache-2.0</string>
     <string name="credit_alg_summary">胶囊镜片的玻璃折射算法 · Apache-2.0</string>
     <string name="credit_tomato_summary">计时状态机与阶段模型、统计口径、设置分层 · GPL-3.0</string>
-    <string name="credit_deadliner_summary">玻璃配方的原始量级 · MIT</string>
+    <string name="credit_deadliner_summary">玻璃配方的原始量级 · LGPL-2.1</string>
+    <string name="credit_hmc_credit_summary">HyperOS 风格参考：卡片排布、渐变背景与二级页转场 · AGPL-3.0</string>
+    <string name="credit_hm_credit_summary">胶囊镜片折射思路与动效手感 · GPL-3.0</string>
 
     <string name="license_title">第三方许可证</string>
     <string name="license_section_libraries">随应用分发的组件</string>

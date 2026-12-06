@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.fernbyte2.pomora"
         minSdk = 26
         targetSdk = 37
-        // debug 不对外发布，沿用改造前的旧编号；release 的 1.0.0 在下方 androidComponents 里覆盖。
+        // debug 不对外发布，沿用改造前的旧编号；release 的编号在下方 androidComponents 里覆盖。
         versionCode = 26
         versionName = "1.4.5"
 
@@ -86,13 +86,13 @@ kotlin {
 }
 
 // 正式发布版的编号从这里起算：defaultConfig 里保留的是 debug 的旧编号，
-// release 变体在配置阶段被覆盖成 1.0.0 / 1，两套互不影响。
+// release 变体在配置阶段被覆盖，两套互不影响。
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.outputs.forEach { output ->
-                output.versionCode?.set(1)
-                output.versionName?.set("1.0.0")
+                output.versionCode?.set(2)
+                output.versionName?.set("1.0.1")
             }
         }
     }

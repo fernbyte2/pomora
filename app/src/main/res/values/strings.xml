@@ -251,7 +251,7 @@
     <string name="about_version_title">Version</string>
     <string name="about_package_title">Package Name</string>
     <string name="about_credits_title">Credits</string>
-    <string name="about_credits_summary">Attribution list for HyperNavBar, MIUIX, AndroidLiquidGlass, Tomato, and more</string>
+    <string name="about_credits_summary">Attribution list for HyperNavBar, MIUIX, AndroidLiquidGlass, HyperMusicCover, HyperModifier, Tomato, and more</string>
     <string name="about_license_summary">Released under AGPL-3.0 · Tap to view full text</string>
     <string name="about_third_party_licenses_title">Third-Party Licenses</string>
     <string name="about_third_party_licenses_summary">View versions and licenses of open-source components</string>
@@ -265,7 +265,9 @@
     <string name="credit_miuix_summary">UI components, icons, progressive blur, floating tab bar, and back gesture · Apache-2.0</string>
     <string name="credit_alg_summary">Glass refraction algorithm for the capsule lens · Apache-2.0</string>
     <string name="credit_tomato_summary">Timer state machine, phase model, stats methodology, and settings hierarchy · GPL-3.0</string>
-    <string name="credit_deadliner_summary">Original glass recipe scales · MIT</string>
+    <string name="credit_deadliner_summary">Original glass recipe scales · LGPL-2.1</string>
+    <string name="credit_hmc_credit_summary">HyperOS style references: card layout, gradient background, and detail-page transitions · AGPL-3.0</string>
+    <string name="credit_hm_credit_summary">Capsule-lens refraction approach and motion feel · GPL-3.0</string>
 
     <string name="license_title">Third-Party Licenses</string>
     <string name="license_section_libraries">Bundled Components</string>

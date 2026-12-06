@@ -17,7 +17,8 @@ THIRD-PARTY NOTICES
 Portions of this software are derived from other projects. Files that contain
 derived code keep their original copyright and license headers; the summary
 below states which upstream each license covers, and the license that the file
-itself declares.
+itself declares. For a voluntary acknowledgements list (which is distinct from
+this legal notice), see the README and the in-app About → Credits page.
 
 --------------------------------------------------------------------------------
 1. HyperMusicCover — GNU AGPL-3.0
@@ -80,11 +81,12 @@ itself declares.
    hierarchy. Reference only; no source files were copied verbatim.
 
 --------------------------------------------------------------------------------
-7. Deadliner — MIT
+7. Deadliner — LGPL-2.1
    https://github.com/AritxOnly/Deadliner
    Copyright (C) AritxOnly
 
    Applies to the original glass recipe scales (blur radius, tint alpha).
+   Reference only; no source files were copied.
 
 --------------------------------------------------------------------------------
 LICENSE COMPATIBILITY
@@ -96,6 +98,9 @@ arbitrary: it combines GPL-3.0 code (section 5) with AGPL-3.0 project material
 the only license the combined work can carry. GPL-3.0 section 13 explicitly
 permits linking a GPL-3.0 work with an AGPL-3.0 work into a single combined
 work, with the AGPL-3.0 network terms applying to that combination.
+
+LGPL-2.1 material (section 7) is used only as numeric reference values, not as
+compiled code, so it does not impose additional obligations on this work.
 
 Complete corresponding source code for every distributed binary is available at
 https://github.com/fernbyte2/Pomora

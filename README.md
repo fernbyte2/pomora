@@ -177,7 +177,7 @@ app/src/main/java/io/github/fernbyte2/pomora/
 之所以是 AGPL 而不是 MIT：本项目移植了 [HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) 的 OS3 动态渐变背景（AGPL-3.0）和 [HyperModifier](https://github.com/AritxOnly/HyperModifier) 的 AGSL 胶囊折射着色器（GPL-3.0）。按 copyleft 的要求，整体分发只能沿用上游里最严格的那一个，并且必须随二进制提供完整源码。
 
 - 基于或改编自第三方项目的文件，仍保留其原有许可证与文件头声明，具体范围见 [NOTICE](./NOTICE)
-- 第三方组件包括 AGPL-3.0（HyperMusicCover 派生的 OS3 背景文件）、GPL-3.0（HyperModifier 派生的折射着色器，以及 Tomato 的计时模型与统计口径参考）、Apache-2.0（HyperNavBar、Miuix、AndroidLiquidGlass，以及 AndroidX / Kotlin 全家桶）、MIT（Deadliner 的玻璃配方量级）
+- 第三方组件包括 AGPL-3.0（HyperMusicCover 派生的 OS3 背景文件）、GPL-3.0（HyperModifier 派生的折射着色器，以及 Tomato 的计时模型与统计口径参考）、Apache-2.0（HyperNavBar、Miuix、AndroidLiquidGlass，以及 AndroidX / Kotlin 全家桶）、LGPL-2.1（Deadliner 的玻璃配方量级）
 - 按 AGPL-3.0 的要求，分发本项目或其修改版时，必须同时提供完整的对应源代码
 - 应用内「关于 → 第三方许可证」列出了随包使用的全部开源项目与许可证文本，可离线阅读
 
@@ -188,6 +188,8 @@ app/src/main/java/io/github/fernbyte2/pomora/
 - [HyperNavBar](https://github.com/HyperNavBar/HyperNavBar) — 顶栏渐进模糊、OS3 动态渐变背景、关于页滚动淡出与系统栏图标同步
 - [Miuix](https://github.com/compose-miuix-ui/miuix) — 界面组件、图标、渐进模糊、悬浮 Tab 栏与返回手势
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 胶囊镜片的玻璃折射算法
+- [HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) — HyperOS 风格参考：卡片排布、渐变背景与二级页转场
+- [HyperModifier](https://github.com/AritxOnly/HyperModifier) — 胶囊镜片折射思路与动效手感
 - [Tomato](https://github.com/nsh07/Tomato) — 计时状态机、阶段模型、统计口径与设置层级
 - [Deadliner](https://github.com/AritxOnly/Deadliner) — 玻璃配方的原始量级
 

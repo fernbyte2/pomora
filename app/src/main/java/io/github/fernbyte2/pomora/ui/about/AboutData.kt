@@ -183,6 +183,16 @@ internal object AboutData {
                     summaryRes = R.string.credit_alg_summary,
                     url = "https://github.com/Kyant0/AndroidLiquidGlass",
                 ),
+                Credit(
+                    name = "HyperMusicCover",
+                    summaryRes = R.string.credit_hmc_credit_summary,
+                    url = "https://github.com/zyl6932/HyperMusicCover",
+                ),
+                Credit(
+                    name = "HyperModifier",
+                    summaryRes = R.string.credit_hm_credit_summary,
+                    url = "https://github.com/AritxOnly/HyperModifier",
+                ),
             ),
         ),
         CreditGroup(
