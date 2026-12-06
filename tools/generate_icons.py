@@ -1,4 +1,4 @@
-"""Generate launcher icons for the Pomodoro app (legacy webp resources).
+"""Generate launcher icons for the Pomora app (legacy webp resources).
 
 The adaptive foreground in drawable/ic_launcher_foreground.xml remains the
 source of truth for API 26+. This script mirrors that artwork for legacy

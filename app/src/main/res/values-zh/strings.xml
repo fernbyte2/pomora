@@ -1,0 +1,284 @@
+<resources>
+    <!-- App & Navigation -->
+    <string name="app_name">Pomora</string>
+    <string name="action_back">返回</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">保存</string>
+    <string name="action_delete">删除</string>
+    <string name="action_continue">继续</string>
+
+    <string name="tab_timer">计时</string>
+    <string name="tab_tasks">任务</string>
+    <string name="tab_stats">统计</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Duration & Time -->
+    <string name="duration_minutes">%1$d 分钟</string>
+    <string name="duration_hours">%1$d 小时</string>
+    <string name="duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
+    <string name="duration_seconds_int">%1$d 秒</string>
+    <string name="duration_seconds_decimal">%1$s 秒</string>
+    <string name="duration_pomodoros">%1$d 个番茄</string>
+
+    <!-- Timer Phases & Status -->
+    <string name="phase_work">专注</string>
+    <string name="phase_short_break">短休</string>
+    <string name="phase_long_break">长休</string>
+
+    <string name="timer_round_work">第 %1$d/%2$d 个番茄</string>
+    <string name="timer_round_break">已完成 %1$d 个番茄</string>
+    <string name="timer_no_task">未关联任务</string>
+    <string name="timer_upcoming">接下来 %1$s · %2$s</string>
+    <string name="timer_round_timeline">本轮 %1$d 个番茄</string>
+    <string name="timer_action_reset">重置</string>
+    <string name="timer_action_skip">跳过</string>
+    <string name="timer_action_stop_alarm">停止闹钟</string>
+    <string name="timer_action_start_phase">开始%1$s</string>
+    <string name="timer_action_pause">暂停</string>
+    <string name="timer_action_resume">继续</string>
+    <string name="timer_action_next">下一个</string>
+    <string name="timer_status_ringing">闹钟响着，轻点停止</string>
+    <string name="timer_status_idle">准备开始</string>
+    <string name="timer_status_running">进行中</string>
+    <string name="timer_status_paused">已暂停</string>
+    <string name="timer_status_completed">已完成</string>
+    <string name="timer_reset_snackbar">已重置当前阶段</string>
+    <string name="timer_reset_undo">撤销</string>
+    <string name="timer_alarm_title">计时结束</string>
+    <string name="timer_alarm_tap_to_stop">轻点屏幕任意位置停止闹钟</string>
+    <string name="timer_alarm_auto_start">停止后将自动开始%1$s</string>
+    <string name="timer_alarm_manual_start">停止后停在%1$s起点</string>
+
+    <!-- Timer Notification & Service -->
+    <string name="notification_channel_name">Pomora 计时</string>
+    <string name="notification_channel_desc">计时进行中的常驻通知</string>
+    <string name="notification_phase_completed">%1$s已完成</string>
+    <string name="notification_paused">已暂停 · %1$s %2$s</string>
+    <string name="notification_running">%1$s · %2$s</string>
+    <string name="notification_action_stop_alarm">停止闹钟</string>
+
+    <!-- Tasks -->
+    <string name="tasks_title">任务</string>
+    <string name="tasks_action_new">新建</string>
+    <string name="tasks_current_badge">当前</string>
+    <string name="tasks_action_edit">编辑</string>
+    <string name="tasks_empty_title">还没有任务</string>
+    <string name="tasks_empty_subtitle">新建一个任务，开始第一个番茄</string>
+    <string name="tasks_create_button">新建任务</string>
+    <string name="tasks_dialog_new_title">新建任务</string>
+    <string name="tasks_dialog_edit_title">编辑任务</string>
+    <string name="tasks_field_title">任务名称</string>
+    <string name="tasks_field_description">描述（可选）</string>
+    <string name="tasks_delete_title">删除任务</string>
+    <string name="tasks_delete_summary">「%1$s」的番茄记录会保留，任务本身会被删除。</string>
+
+    <!-- Stats -->
+    <string name="stats_title">统计</string>
+    <string name="stats_today">今天</string>
+    <string name="stats_focus">专注</string>
+    <string name="stats_break">休息</string>
+    <string name="stats_daily_goal">每日目标</string>
+    <string name="stats_trends">趋势</string>
+    <string name="stats_lifetime_title">永久记录</string>
+    <string name="stats_lifetime_total_focus">累计专注</string>
+    <string name="stats_lifetime_completed">共完成 %1$d 个番茄</string>
+    <string name="stats_lifetime_empty">还没有完成的番茄</string>
+    <string name="stats_range_total">共 %1$s</string>
+    <string name="stats_daily_average_focus">每日平均专注</string>
+
+    <string name="stats_range_week">本周</string>
+    <string name="stats_range_month">本月</string>
+    <string name="stats_range_year">今年</string>
+    <string name="stats_axis_today">今天</string>
+    <string name="stats_axis_yesterday">昨天</string>
+    <string name="stats_axis_days_ago">%1$d 天前</string>
+    <string name="stats_axis_6_days_ago">6 天前</string>
+    <string name="stats_axis_15_days_ago">15 天前</string>
+    <string name="stats_axis_30_days_ago">30 天前</string>
+    <string name="stats_axis_half_year_ago">半年前</string>
+    <string name="stats_axis_1_year_ago">1 年前</string>
+    <string name="stats_axis_this_week">本周</string>
+    <string name="stats_axis_weeks_ago">%1$d 周前</string>
+
+    <string name="stats_detail_focus_total">专注总计</string>
+    <string name="stats_detail_daily_avg">每日平均</string>
+    <string name="stats_detail_weekly_focus">每周专注</string>
+    <string name="stats_detail_daily_focus">每日专注</string>
+    <string name="stats_detail_hourly_title">时段分布</string>
+    <string name="stats_detail_peak_hour">最专注的时段：%1$s</string>
+    <string name="stats_detail_not_enough_data">还没有足够的数据</string>
+    <string name="stats_detail_ratio_title">专注 / 休息比例</string>
+    <string name="stats_detail_focus_value">专注 %1$s</string>
+    <string name="stats_detail_break_value">休息 %1$s</string>
+
+    <string name="hour_period_early_morning">凌晨 %1$d 点</string>
+    <string name="hour_period_morning">上午 %1$d 点</string>
+    <string name="hour_period_noon">中午 %1$d 点</string>
+    <string name="hour_period_afternoon">下午 %1$d 点</string>
+    <string name="hour_period_evening">晚上 %1$d 点</string>
+
+    <!-- Settings Main -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_interface">界面</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_section_general">通用</string>
+    <string name="settings_timer_title">计时</string>
+    <string name="settings_timer_summary">专注 %1$d 分钟 · 短休 %2$d 分钟 · 长休 %3$d 分钟</string>
+    <string name="settings_alarm_title">响铃</string>
+    <string name="settings_alarm_summary_none">都不提醒</string>
+    <string name="settings_alarm_summary_vibrate">只振动</string>
+    <string name="settings_alarm_summary_ring">只响铃</string>
+    <string name="settings_alarm_summary_both">响铃并振动</string>
+    <string name="settings_section_data">数据</string>
+    <string name="settings_backup_title">备份与恢复</string>
+    <string name="settings_backup_summary">导出或导入任务与专注记录</string>
+    <string name="settings_language_title">语言</string>
+    <string name="settings_section_developer">开发者</string>
+    <string name="settings_developer_mode_title">开发者模式</string>
+    <string name="settings_developer_mode_summary">开启后显示调试选项</string>
+    <string name="settings_logs_title">日志</string>
+    <string name="settings_logs_summary">查看运行日志、级别过滤与导出</string>
+    <string name="settings_logging_title">日志记录</string>
+    <string name="settings_logging_summary">关闭后不再写入日志文件</string>
+    <string name="settings_fast_timer_title">快速计时（调试）</string>
+    <string name="settings_fast_timer_summary">专注 5 秒 / 短休 65 秒，用于验证通知与数据写入</string>
+    <string name="settings_checkerboard_title">棋盘背景（调试）</string>
+    <string name="settings_checkerboard_summary">用高对比图案检查导航栏/卡片的模糊是否生效</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_about_title">关于 Pomora</string>
+    <string name="settings_about_version">版本 v%1$s</string>
+
+    <!-- Theme Screen -->
+    <string name="theme_title">主题</string>
+    <string name="theme_section_appearance">外观</string>
+    <string name="theme_mode_title">主题模式</string>
+    <string name="theme_mode_summary">决定整个应用的明暗配色</string>
+    <string name="theme_mode_system">跟随系统</string>
+    <string name="theme_mode_light">浅色</string>
+    <string name="theme_mode_dark">深色</string>
+
+    <!-- Language Screen -->
+    <string name="language_title">语言</string>
+    <string name="language_section_interface">界面语言</string>
+    <string name="language_follow_system">跟随系统</string>
+    <string name="language_follow_system_summary">跟随设备系统语言</string>
+    <string name="language_more_title">更多语言</string>
+    <string name="language_more_summary">后续版本会补充</string>
+
+    <!-- Timer Settings Screen -->
+    <string name="timer_settings_title">计时</string>
+    <string name="timer_settings_section_focus">专注</string>
+    <string name="timer_settings_focus_duration">专注时长</string>
+    <string name="timer_settings_section_break">休息</string>
+    <string name="timer_settings_short_break_duration">短休时长</string>
+    <string name="timer_settings_long_break_duration">长休时长</string>
+    <string name="timer_settings_long_break_interval">长休间隔</string>
+    <string name="timer_settings_section_behavior">行为</string>
+    <string name="timer_settings_auto_start_title">自动开始下一阶段</string>
+    <string name="timer_settings_auto_start_summary">按停闹钟后立刻开始下一阶段；关闭则停在下一阶段起点等你开始</string>
+    <string name="timer_settings_section_goal">目标</string>
+    <string name="timer_settings_daily_goal">每日专注目标</string>
+    <string name="timer_settings_section_notifications">通知</string>
+    <string name="timer_settings_notifications_title">计时通知</string>
+    <string name="timer_settings_notifications_summary">计时进行时在通知栏显示倒计时</string>
+    <string name="timer_settings_simplified_progress_title">简化进度显示</string>
+    <string name="timer_settings_simplified_progress_on">通知栏只显示当前阶段的进度</string>
+    <string name="timer_settings_simplified_progress_off">通知栏显示整个工作时段（本轮所有专注与休息）的进度</string>
+    <string name="timer_settings_section_dnd">勿扰</string>
+    <string name="timer_settings_dnd_title">专注时开启勿扰</string>
+    <string name="timer_settings_dnd_summary_granted">专注计时期间自动把手机切到「仅优先」，休息或暂停时恢复</string>
+    <string name="timer_settings_dnd_summary_denied">需要授予勿扰访问权限才能生效，点击开关会跳到系统设置</string>
+
+    <!-- Alarm Settings Screen -->
+    <string name="alarm_settings_title">响铃</string>
+    <string name="alarm_settings_section_alert">提醒</string>
+    <string name="alarm_settings_ring_title">阶段结束响铃</string>
+    <string name="alarm_settings_ring_summary">专注或休息走完时播放铃声</string>
+    <string name="alarm_settings_headphone_title">耳机模式</string>
+    <string name="alarm_settings_headphone_summary">只用媒体音量、跟随耳机；耳机拔掉时音量会掉到媒体音量而不是闹铃音量</string>
+    <string name="alarm_settings_vibrate_title">阶段结束振动</string>
+    <string name="alarm_settings_vibrate_summary">响铃之外再振一下，静音时也能察觉</string>
+    <string name="alarm_settings_section_ringtone">铃声</string>
+    <string name="alarm_settings_ringtone_title">铃声</string>
+    <string name="alarm_settings_ringtone_picker_title">选择铃声</string>
+    <string name="alarm_settings_ringtone_current">当前：%1$s</string>
+    <string name="alarm_settings_ringtone_default">系统默认闹钟</string>
+    <string name="alarm_settings_preview_ringtone_title">试听</string>
+    <string name="alarm_settings_preview_ringtone_media">按媒体音量播放一遍</string>
+    <string name="alarm_settings_preview_ringtone_alarm">按闹铃音量播放一遍</string>
+    <string name="alarm_settings_section_volume">音量</string>
+    <string name="alarm_settings_ring_volume">铃声音量</string>
+    <string name="alarm_settings_section_vibration">振动</string>
+    <string name="alarm_settings_vibration_duration">振动时长</string>
+    <string name="alarm_settings_vibration_interval">振动间隔</string>
+    <string name="alarm_settings_vibration_strength">振动强度</string>
+    <string name="alarm_settings_preview_vibration_title">试听振动</string>
+    <string name="alarm_settings_preview_vibration_summary">按当前波形振一轮</string>
+
+    <!-- Backup Screen & Manager -->
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_section_backup">备份</string>
+    <string name="backup_export_title">导出备份</string>
+    <string name="backup_export_summary">把全部任务与专注记录保存成 JSON 文件</string>
+    <string name="backup_export_busy">正在导出…</string>
+    <string name="backup_section_restore">恢复</string>
+    <string name="backup_restore_title">从备份恢复</string>
+    <string name="backup_restore_summary">用备份文件覆盖当前全部数据</string>
+    <string name="backup_restore_busy">正在恢复…</string>
+    <string name="backup_hint_1">备份包含全部任务，以及每一条专注与休息记录。</string>
+    <string name="backup_hint_2">恢复会清空当前数据，操作不可撤销。</string>
+    <string name="backup_hint_3">恢复后无需重启应用，列表与统计会立即刷新。</string>
+    <string name="backup_confirm_title">从备份恢复</string>
+    <string name="backup_confirm_summary">恢复会覆盖当前全部任务与专注记录，且无法撤销。确定继续吗？</string>
+    <string name="backup_export_success">已导出 %1$d 个任务、%2$d 条记录</string>
+    <string name="backup_export_failed">导出失败</string>
+    <string name="backup_export_failed_reason">写入失败：%1$s</string>
+    <string name="backup_restore_success">已恢复 %1$d 个任务、%2$d 条记录</string>
+    <string name="backup_restore_failed">恢复失败</string>
+    <string name="backup_restore_failed_reason">恢复失败：%1$s</string>
+    <string name="backup_error_open_output">无法打开所选位置</string>
+    <string name="backup_error_open_input">文件不存在或无法读取</string>
+    <string name="backup_error_invalid_format">备份文件格式不正确</string>
+    <string name="backup_error_newer_version">备份文件版本过新，请升级应用后再试</string>
+    <string name="backup_error_invalid_task_id">备份文件格式不正确（任务 ID 无效）</string>
+    <string name="backup_error_duplicate_task_id">备份文件格式不正确（任务 ID 重复）</string>
+    <string name="backup_error_invalid_session_id">备份文件格式不正确（记录 ID 无效）</string>
+    <string name="backup_error_duplicate_session_id">备份文件格式不正确（记录 ID 重复）</string>
+    <string name="backup_error_missing_task_ref">备份文件格式不正确（记录引用了不存在的任务）</string>
+
+    <!-- About, Credits, Licenses -->
+    <string name="about_title">关于</string>
+    <string name="about_version_title">版本</string>
+    <string name="about_package_title">包名</string>
+    <string name="about_credits_title">致谢</string>
+    <string name="about_credits_summary">HyperNavBar、MIUIX、AndroidLiquidGlass、Tomato 等项目的取用清单</string>
+    <string name="about_license_summary">本应用以 AGPL-3.0 发布 · 点击查看全文</string>
+    <string name="about_third_party_licenses_title">第三方许可证</string>
+    <string name="about_third_party_licenses_summary">查看所用开源组件的版本与许可证</string>
+    <string name="about_debug_only">%1$s（仅 debug）</string>
+
+    <string name="credits_title">致谢</string>
+    <string name="credits_intro">Pomora 的界面、效果与计时模型有相当一部分来自下面这些项目。每一条都写明了取用的部分，点击可打开上游仓库核对。</string>
+    <string name="credits_group_ui">界面与效果</string>
+    <string name="credits_group_timer">计时与设计参考</string>
+    <string name="credit_hnb_summary">顶栏渐进模糊、OS3 动态渐变背景、关于页滚动淡出与系统栏同步 · Apache-2.0</string>
+    <string name="credit_miuix_summary">界面组件、图标、渐进模糊、悬浮 Tab 栏与返回手势 · Apache-2.0</string>
+    <string name="credit_alg_summary">胶囊镜片的玻璃折射算法 · Apache-2.0</string>
+    <string name="credit_tomato_summary">计时状态机与阶段模型、统计口径、设置分层 · GPL-3.0</string>
+    <string name="credit_deadliner_summary">玻璃配方的原始量级 · MIT</string>
+
+    <string name="license_title">第三方许可证</string>
+    <string name="license_section_libraries">随应用分发的组件</string>
+    <string name="license_section_texts">许可证全文</string>
+    <string name="license_view_in_app">应用内查看全文</string>
+    <string name="license_loading">正在读取许可证全文…</string>
+
+    <!-- Logs -->
+    <string name="logs_title">日志</string>
+    <string name="logs_action_clear">清空</string>
+    <string name="logs_action_export">导出</string>
+    <string name="logs_export_chooser">导出日志</string>
+    <string name="logs_search_placeholder">搜索日志</string>
+    <string name="logs_level_all">全部</string>
+    <string name="logs_empty">暂无日志</string>
+</resources>

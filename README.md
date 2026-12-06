@@ -1,189 +1,208 @@
-# Pomodoro（番茄钟）
+<div align="center">
 
-Android 番茄钟 App，UI 基于 [Miuix](https://github.com/compose-miuix-ui/miuix) 0.9.4（Xiaomi HyperOS 风格），
-Kotlin + Jetpack Compose + Room。
+# Pomora
 
-当前进度：**阶段 1-5 完成 + 视觉改版**。
+<img src="./docs/screenshots/logo.png" width="120px" />
 
-- 阶段 1：空壳可运行、Miuix 主题、底部悬浮导航、真实图标
-- 阶段 2：Room 数据层（Task / PomodoroSession / DAO / Repository）
-- 阶段 3：番茄钟核心（状态机 + 计时页 + 前台服务通知 + 完成入库 + 自动切换）
-- 阶段 4：任务管理（列表 / 新建 / 编辑 / 删除 / 关联计时）
-- 阶段 5：玻璃效果（导航栏/卡片背景模糊 + API<33 降级）
-- 视觉改版：HyperOS 白/黑配色（固定番茄红强调色）、设置内主题模式、统一页头
+### "一个 HyperOS 风格的安卓番茄钟"
 
-导航为 4 个一级 Tab（计时 / 任务 / 统计 / 设置），日志页作为二级页面从「设置 → 开发者 → 日志」进入。
-已在 Android 17 (API 37) 模拟器上验证。截图见 `screenshots/`，交接记录见 `HANDOFF.md`。
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Compose](https://img.shields.io/badge/Jetpack%20Compose-1.12.1-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-orange)](./LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/fernbyte2/Pomora/total?label=Downloads&logo=github&logoColor=green&cacheSeconds=3600)](https://github.com/fernbyte2/Pomora/releases)
+[![Stars](https://img.shields.io/github/stars/fernbyte2/Pomora?label=Stars&logo=github&logoColor=yellow&cacheSeconds=3600)](https://github.com/fernbyte2/Pomora/stargazers)
 
-## 环境要求
+</div>
 
-| 组件 | 版本 |
-|------|------|
-| JDK | 21 |
-| Android SDK | compileSdk 37（`platforms;android-37.0`）、build-tools 36.0.0 |
-| Gradle | 9.3.1（wrapper） |
-| AGP | 9.1.0 |
-| Kotlin | 2.4.21（必须，见下） |
+---
 
-环境变量：
+## 简介
 
-```powershell
-$env:JAVA_HOME='D:\Work\jdk\jdk-21.0.2'
-$env:ANDROID_HOME='D:\Work\android-sdk'
-$env:GRADLE_USER_HOME='D:\Work\.gradle'
-```
+Pomora 是一个**番茄工作法计时器**，界面沿用了 Xiaomi HyperOS 的那套语言：整块白卡片、超大字重标题、胶囊形按钮，以及一条悬浮在内容之上、带磨砂和跟手动画的 Tab 栏。计时、任务、统计、设置四个页面可以左右滑动切换。
+
+- **等按停的结束语义**：时间到了先响铃，铃声停了才算这一阶段结束；是否自动进入下一阶段由开关决定，而不是强制连跑
+- **任务与计时绑定**：计时页可以挂一个任务，专注完成时自动给该任务累加番茄数；删任务不删历史
+- **统计算到时段**：今日 / 本周 / 本月三档之外，还能点进区间详情看逐日柱状、24 小时时段分布和最专注时段
+- **玻璃是有厚度的**：Tab 栏与关于页卡片走真实 backdrop blur，胶囊镜片用 AGSL 着色器做折射；API < 33 没有 RuntimeShader 时统一降级成半透明实色，不崩不闪
+
+> 非官方应用，与小米无关。本应用不联网、不上传任何数据，全部记录只存在你自己的手机里。
+
+## 功能概览
+
+- **计时**：专注 25 分钟 / 短休 5 分钟 / 长休 15 分钟三阶段，时长与长休间隔都可调；圆环显示当前阶段进度，下方是本轮 4 个番茄的分段指示
+- **提醒**：阶段结束响铃 + 振动，铃声走独立音轨（跟着闹钟音量），耳机模式下自动切到媒体流避免外放；专注期间可自动进入勿扰
+- **任务**：新建 / 编辑 / 删除，标题 + 描述 + 已完成番茄数；点卡片切换当前计时任务，再点一次取消
+- **统计**：今日专注与休息时长、每日目标进度条、近 7 天与近 30 天柱状趋势；点区间卡进详情页看总时长、日均、逐日柱状、时段分布、专注休息比
+- **备份**：一键导出全部任务与历史会话为 JSON，可再导入回来；换手机、换包名都靠它
+- **外观**：跟随系统 / 浅色 / 深色三档，固定番茄红 `#E5484D` 强调色，不跟随壁纸取色
+- **语言**：简体中文 / English，可在应用内单独切换，不用改系统语言
+- **其他**：应用内日志查看与导出、应用内阅读第三方许可证全文
+
+> 功能仍在持续打磨中，实际可用功能会随版本产生变化。
+
+## 兼容性与已知问题
+
+- **最低 Android 8.0（API 26），targetSdk 37**。已在真机安装运行，并在 API 37 模拟器上完整验证
+- **API < 33 无磨砂玻璃**：这些系统没有 `RuntimeShader`，玻璃会降级为半透明实色。功能不受影响，只是没有模糊
+- **后台计时依赖前台服务**：部分国产 ROM 会清理后台，需要在系统设置里给本应用加白名单，否则息屏后计时通知可能停更（计时本身不丢，回来会自己校准）
+- **勿扰模式需要手动授权**：`ACCESS_NOTIFICATION_POLICY` 属于特殊权限，得在系统设置里单独给
+- **不做云同步**：没有账号、没有服务器，数据只在本地，迁移请用 JSON 备份
+
+<h2 align="center">软件界面预览</h2>
+
+<p align="center"><em>截图取自 API 37 模拟器（1080×2400），不同机型、字体大小与主题下效果可能不同。</em></p>
+
+<h3 align="center">计时</h3>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/timer.png"><img src="docs/screenshots/timer.png" width="200px" alt="计时页"></a><br><sub><span style="color:#8a8a8a">待开始</span></sub></td>
+    <td align="center"><a href="docs/screenshots/timer_running.png"><img src="docs/screenshots/timer_running.png" width="200px" alt="计时进行中"></a><br><sub><span style="color:#8a8a8a">进行中</span></sub></td>
+    <td align="center"><a href="docs/screenshots/timer_dark.png"><img src="docs/screenshots/timer_dark.png" width="200px" alt="深色计时页"></a><br><sub><span style="color:#8a8a8a">深色模式</span></sub></td>
+  </tr>
+</table>
+</div>
+
+<h3 align="center">任务</h3>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/tasks.png"><img src="docs/screenshots/tasks.png" width="200px" alt="任务列表"></a><br><sub><span style="color:#8a8a8a">任务列表</span></sub></td>
+    <td align="center"><a href="docs/screenshots/tasks_dark.png"><img src="docs/screenshots/tasks_dark.png" width="200px" alt="任务列表深色"></a><br><sub><span style="color:#8a8a8a">深色模式</span></sub></td>
+  </tr>
+</table>
+</div>
+
+<h3 align="center">统计</h3>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/stats.png"><img src="docs/screenshots/stats.png" width="200px" alt="统计页"></a><br><sub><span style="color:#8a8a8a">今日与趋势</span></sub></td>
+    <td align="center"><a href="docs/screenshots/stats_detail.png"><img src="docs/screenshots/stats_detail.png" width="200px" alt="区间详情"></a><br><sub><span style="color:#8a8a8a">区间详情</span></sub></td>
+    <td align="center"><a href="docs/screenshots/stats_dark.png"><img src="docs/screenshots/stats_dark.png" width="200px" alt="统计深色"></a><br><sub><span style="color:#8a8a8a">深色模式</span></sub></td>
+  </tr>
+</table>
+</div>
+
+<h3 align="center">设置与关于</h3>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="200px" alt="设置页"></a><br><sub><span style="color:#8a8a8a">设置</span></sub></td>
+    <td align="center"><a href="docs/screenshots/language.png"><img src="docs/screenshots/language.png" width="200px" alt="语言选择"></a><br><sub><span style="color:#8a8a8a">语言</span></sub></td>
+    <td align="center"><a href="docs/screenshots/about.png"><img src="docs/screenshots/about.png" width="200px" alt="关于页"></a><br><sub><span style="color:#8a8a8a">关于</span></sub></td>
+  </tr>
+</table>
+</div>
 
 ## 构建
 
-```powershell
-.\gradlew.bat :app:assembleDebug --no-daemon --console=plain
+需要 JDK 21 与 Android SDK（`compileSdk 37`、`build-tools 36.0.0`）。
+
+```bash
+git clone https://github.com/fernbyte2/Pomora.git
+cd Pomora
+./gradlew :app:assembleDebug
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`
+产物在 `app/build/outputs/apk/debug/app-debug.apk`。
 
-安装到设备：
+```bash
+# 单元测试（JVM，不需要设备）
+./gradlew :app:testDebugUnitTest
 
-```powershell
-D:\Work\android-sdk\platform-tools\adb.exe install -r app\build\outputs\apk\debug\app-debug.apk
-D:\Work\android-sdk\platform-tools\adb.exe shell am start -n com.david.pomodoro/.MainActivity
+# Room DAO 仪器化测试（需要模拟器或真机在线）
+./gradlew :app:connectedDebugAndroidTest
 ```
 
-## 模拟器
+> **关于 `gradle.properties` 里的两行**：本项目关闭了 AGP 内置 Kotlin（`android.builtInKotlin=false`，
+> 配套 `android.newDsl=false`）。原因是 Miuix 0.9.4 由 Kotlin 2.4.x 编译，而 AGP 9.1 内置的只有 2.2.x，
+> 直接读会报 `Class ... was compiled with an incompatible version of Kotlin`。
+> 开箱即用，不需要额外配置。
 
-SDK 里已装好 `emulator` 37.3.5 与 `system-images;android-37.0;default;x86_64`，AVD 名为 `pomodoro_api37`。
+## 项目结构
 
-一键启动 + 装 App + 打开（会弹出模拟器窗口）：
-
-```powershell
-.\tools\test_on_emulator.cmd
+```
+app/src/main/java/io/github/fernbyte2/pomora/
+├── MainActivity.kt              # 入口：enableEdgeToEdge + PomoraTheme
+├── DetailActivity.kt            # 二级页宿主（独立 Activity 走系统窗口转场）
+├── PomoraApp.kt                 # Scaffold + Pager + 悬浮 Tab 栏 + NavHost
+├── PomoraApplication.kt         # 手动 DI：数据库、仓库、日志初始化
+├── data/
+│   ├── model/                   # Task / PomoraSession / SessionPhase / SessionStatus
+│   ├── db/                      # Room 实体、DAO、Migrations、schema
+│   ├── repository/              # 对 UI 暴露 suspend / Flow API
+│   └── backup/                  # JSON 全量备份与恢复
+├── timer/                       # TimerController（应用级单例）+ TimerUiState
+├── util/                        # TimerStateMachine（纯 Kotlin，可虚拟时钟测试）
+├── service/                     # TimerService 前台服务、PhaseAlerter、DndController
+├── settings/                    # DataStore 设置项
+├── theme/                       # MiuixTheme + 番茄红配色
+├── logger/                      # 日志门面与文件日志
+└── ui/
+    ├── timer/ tasks/ stats/     # 四个一级 Tab
+    ├── settings/ about/ logs/   # 二级页
+    ├── navigation/              # PomoraTabBar（跟手位移 + 速度拉伸 + 弹簧回弹）
+    ├── glass/                   # backdrop blur 与 AGSL 胶囊折射
+    └── effect/                  # OS3 动态渐变背景
 ```
 
-等价的手动命令：
+## 架构上的几个选择
 
-```powershell
-$env:ANDROID_HOME='D:\Work\android-sdk'
-$env:ANDROID_SDK_ROOT='D:\Work\android-sdk'
-$env:ANDROID_AVD_HOME='D:\Work\.android\avd'
-& D:\Work\android-sdk\emulator\emulator.exe -avd pomodoro_api37 -no-audio `
-    -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-```
+- **计时状态不放在 ViewModel 里**：`TimerController` 是挂在 `PomoraApplication` 上的单例，页面销毁、旋转、切 Activity 都不影响计时，回来读一次当前状态即可
+- **状态机是纯 Kotlin**：`util/TimerStateMachine` 由调用方传入时间，所以能用虚拟时钟把暂停 / 跳过 / 阶段切换全部跑成 JVM 单测，不用真等 25 分钟
+- **通知每 200ms 刷新一次**：进度条要平滑就得这么频繁，于是通知渠道设为 `IMPORTANCE_LOW` 保持静音，响铃另走一次性 `Ringtone`，两者音量才互不干扰
+- **设置读的是单条 snapshot Flow**：约 20 个设置项如果各开一条协程，冷启动就会同时拉起 20 个 DataStore 读取；合并成一条后启动开销降下来
+- **二级页是独立 Activity**：进/出用系统窗口转场，比 Compose 内部导航更跟手，代价是跨 Activity 的 ViewModel 作用域不重叠——所以详情页自己查一遍库
 
-## 真机安装
+## 免责声明
 
-APK 在 `app/build/outputs/apk/debug/app-debug.apk`（debug 签名，可直接装）。
+本项目仅供学习、研究与个人使用。使用即表示你理解并接受：
 
-```powershell
-# USB（手机需开启 开发者选项 → USB 调试）
-adb devices                       # 确认设备已授权
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-adb shell am start -n com.david.pomodoro/.MainActivity
+- 计时提醒依赖系统通知与前台服务，不同 ROM 的后台策略不同，**请自行确认关键场景下能正常提醒**
+- 建议自行备份数据。因误操作、系统清理或卸载造成的记录丢失，作者不承担责任
+- 本项目不收集、不上传任何数据，也没有任何网络权限
 
-# 无线调试（Android 11+：开发者选项 → 无线调试）
-adb pair <手机IP>:<配对端口>
-adb connect <手机IP>:<调试端口>
-```
+## 许可证与第三方声明
 
-或者直接把 APK 传到手机（微信文件传输/数据线/网盘），在手机上点击安装并允许「未知来源应用」。
+本项目的自有代码以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，全文见 [LICENSE](./LICENSE)。
 
-## 计时实现（阶段 3）
+之所以是 AGPL 而不是 MIT：本项目移植了 [HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) 的 OS3 动态渐变背景（AGPL-3.0）和 [HyperModifier](https://github.com/AritxOnly/HyperModifier) 的 AGSL 胶囊折射着色器（GPL-3.0）。按 copyleft 的要求，整体分发只能沿用上游里最严格的那一个，并且必须随二进制提供完整源码。
 
-- `util/TimerStateMachine`：纯 Kotlin 状态机（IDLE / RUNNING / PAUSED / COMPLETED），时间由调用方传入，方便单测。
-- `timer/TimerController`：应用级单例（挂在 `PomodoroApplication`），200ms ticker + 完成入库 + 自动切换；
-  页面销毁/旋转不丢计时。
-- `service/TimerService`：前台服务常驻通知（每秒刷新、暂停态、进度条），点击回 App。
-- 完成专注 → 写一条 `COMPLETED` 会话 + 累加任务番茄数；重置/跳过超过 1 分钟 → 写 `CANCELLED`。
-- 阶段 4 接入任务选择时调用 `timerController.attachTask(taskId, title)`。
+- 基于或改编自第三方项目的文件，仍保留其原有许可证与文件头声明，具体范围见 [NOTICE](./NOTICE)
+- 第三方组件包括 AGPL-3.0（HyperMusicCover 派生的 OS3 背景文件）、GPL-3.0（HyperModifier 派生的折射着色器，以及 Tomato 的计时模型与统计口径参考）、Apache-2.0（HyperNavBar、Miuix、AndroidLiquidGlass，以及 AndroidX / Kotlin 全家桶）、MIT（Deadliner 的玻璃配方量级）
+- 按 AGPL-3.0 的要求，分发本项目或其修改版时，必须同时提供完整的对应源代码
+- 应用内「关于 → 第三方许可证」列出了随包使用的全部开源项目与许可证文本，可离线阅读
 
-**调试**：设置 → 开发者 → 快速计时（仅 debug 包可见），把 25/5/15 分钟换成 5/3/5 秒，方便验证通知与入库。
+## 开源致谢
 
-## 任务管理（阶段 4）
+这个应用是站在下面这些项目的肩膀上做出来的。完整名单见应用内「关于 → 致谢」。
 
-- 任务列表：标题、描述、已完成番茄数；点击卡片切换「当前计时任务」，再点一次取消。
-- 新建/编辑：Miuix `OverlayDialog` + `TextField`；删除有二次确认。
-- 选中任务后计时页与通知显示任务名；专注完成时自动 `tasks.completed_pomodoros + 1`。
-- 删除任务时历史会话通过 `ON DELETE SET NULL` 保留。
-- ⚠️ `androidx.activity:activity-compose` 必须 ≥ 1.13.0（Miuix `OverlayDialog` 需要
-  `NavigationEventDispatcherOwner`，低版本会崩）。
+- [HyperNavBar](https://github.com/HyperNavBar/HyperNavBar) — 顶栏渐进模糊、OS3 动态渐变背景、关于页滚动淡出与系统栏图标同步
+- [Miuix](https://github.com/compose-miuix-ui/miuix) — 界面组件、图标、渐进模糊、悬浮 Tab 栏与返回手势
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 胶囊镜片的玻璃折射算法
+- [Tomato](https://github.com/nsh07/Tomato) — 计时状态机、阶段模型、统计口径与设置层级
+- [Deadliner](https://github.com/AritxOnly/Deadliner) — 玻璃配方的原始量级
 
-## 底部 Tab 栏（视觉改版）
+> 移植自其它仓库的源文件（OS3 背景、AGSL 折射着色器）在 [NOTICE](./NOTICE) 里按法律归属单独列明，与这份致谢名单是两回事。
 
-`ui/navigation/PomodoroTabBar.kt`，尺寸与交互对齐 HyperModifier 的 `MiuixFloatingTabBar`：
+<div align="center">
+<a href="https://www.star-history.com/#fernbyte2/Pomora&Date">
 
-- 栏高 54dp、胶囊形、内容 padding 6dp/3dp、最大宽度 380dp（每项按 80dp）
-- **Stacked 布局**：26dp 图标在上，10sp 文字在下；选中 SemiBold
-- 选中指示器：胶囊背景（浅色 Black 7.5% / 深色 White 13%）
-- 动效：跟手位移 + 速度拉伸（最大 18%）+ 松手弹簧回弹
-- 手势：在指示器上左右拖动可切换 Tab；点击也可切换
-- 磨砂：`Modifier.glassBackdrop`（`drawBackdrop` + `onDrawSurface`），底色 alpha 0.45 + 模糊半径 24dp；页面内容会滚到栏下方
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=fernbyte2/Pomora&type=Date" />
+ </picture>
 
-## 主题（视觉改版）
+</a>
+</div>
 
-参考 HyperModifier 的做法，不再用 Monet 动态取色：
+---
 
-- 固定番茄红 `#E5484D`（深色 `#FF5A5F`）+ HyperOS 中性色
-- 浅色：背景 `#F3F3F3`、卡片白；深色：纯黑背景、卡片 `#1C1C1C`
-- 设置 → 外观：跟随系统 / 浅色 / 深色，DataStore 持久化
-- 页面统一 `SmallTopAppBar` 标题（计时页保持沉浸式）
-- 强调按钮用 `ButtonDefaults.buttonColorsPrimary()`（Miuix 默认 Button 是灰色）
-
-## 玻璃效果（阶段 5）
-
-- `ui/glass/Glass.kt`：`GlassBackground`（番茄色渐变 + 光晕）、`Modifier.glassBlur(...)`。
-- 背景通过 `Modifier.layerBackdrop(...)` 记录成 `LayerBackdrop`，导航栏与计时卡片用
-  `textureBlur` 采样，得到 backdrop blur 效果。
-- 导航栏是自绘玻璃容器（模糊层 → 半透明底色 → 导航项），`FloatingNavigationBar` 本身透明。
-- **API < 33 没有 RuntimeShader**：`glassBlur` 直接返回原 Modifier，靠半透明底色降级。
-- 由于 `miuix-blur` 的 AAR 要求 minSdk 33，Manifest 里用 `tools:overrideLibrary` 绕过清单合并；
-  运行时由 `Glass.supportsBlur` 严格兜底。
-- 调试：设置 → 开发者 → 「棋盘背景（调试）」，用 64px 棋盘检查模糊是否生效。
-
-## 测试
-
-```powershell
-# JVM 单元测试
-.\gradlew.bat :app:testDebugUnitTest
-
-# Room DAO 仪器化测试（需模拟器/真机在线）
-.\tools\test_on_emulator.ps1 -Headless -NoInstall
-.\gradlew.bat :app:connectedDebugAndroidTest
-```
-
-## 数据层
-
-- `data/model/Task`：id / title / description / created_at / completed_pomodoros / is_active
-- `data/model/PomodoroSession`：id / task_id / start_time / duration_minutes / status / completed_at
-  （`SessionStatus.COMPLETED` / `CANCELLED`，外键 `ON DELETE SET NULL`）
-- `data/db/TaskDao`、`SessionDao`、`AppDatabase`（version 1，导出 schema 到 `app/schemas/`）
-- `data/repository/*Repository`：对 UI 暴露 suspend / Flow API
-- `PomodoroApplication` 内部按需构造数据库与仓库（手动 DI）
-
-## 目录结构
-```
-app/src/main/java/com/david/pomodoro/
-├── MainActivity.kt          # 入口：enableEdgeToEdge + PomodoroTheme
-├── PomodoroApp.kt           # Scaffold + FloatingNavigationBar + NavHost
-├── PomodoroApplication.kt   # FileLogger 初始化
-├── theme/Theme.kt           # MiuixTheme（Monet + 番茄红种子色）
-├── ui/…                     # timer / tasks / stats / settings 四个 Tab + logs 二级页
-├── data/…                   # Room 实体、DAO、数据库、Repository
-├── logger/…                 # 日志门面 + 文件日志
-├── service/TimerService.kt  # 前台服务（阶段 3 实现）
-└── util/DateTimeUtils.kt
-```
-
-## 为什么用 Kotlin 2.4.21 + 关闭 AGP 内置 Kotlin
-
-Miuix 0.9.4 由 Kotlin 2.4.x 编译（metadata 2.4.0），而 AGP 9.1 内置的 Kotlin 只有 2.2.x，会报
-`Class ... was compiled with an incompatible version of Kotlin`。因此在 `gradle.properties` 中：
-
-```properties
-android.builtInKotlin=false
-android.newDsl=false
-```
-
-并在根 `build.gradle.kts` 显式声明 `org.jetbrains.kotlin.android` 2.4.21。
-
-## 图标
-
-`tools/generate_icons.py` 生成各密度 `ic_launcher*.webp`；自适应图标在
-`res/mipmap-anydpi-v26/ic_launcher.xml`（背景 `@color/ic_launcher_background` + 前景矢量）。
+<p align="center">Made with Jetpack Compose · Pomora</p>

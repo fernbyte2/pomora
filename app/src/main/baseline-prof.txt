@@ -1,0 +1,26 @@
+# Baseline Profile: 覆盖冷启动、四页 Pager 弹簧切页、悬浮模糊底栏与统计页绘制热路径，
+# 消除启动后前几秒 ART 解释执行与后台 JIT 抢占导致的首次切页掉帧。
+
+# 应用自身核心包（启动、导航、四个一级页、统计图表、数据与主题）
+HSPLio/github/fernbyte2/pomora/**;->**(**)**
+Lio/github/fernbyte2/pomora/**;
+
+# Miuix 核心基础组件、模糊与主题
+HSPLtop/yukonga/miuix/kmp/basic/**;->**(**)**
+Ltop/yukonga/miuix/kmp/basic/**;
+HSPLtop/yukonga/miuix/kmp/blur/**;->**(**)**
+Ltop/yukonga/miuix/kmp/blur/**;
+HSPLtop/yukonga/miuix/kmp/theme/**;->**(**)**
+Ltop/yukonga/miuix/kmp/theme/**;
+HSPLtop/yukonga/miuix/kmp/preference/**;->**(**)**
+Ltop/yukonga/miuix/kmp/preference/**;
+HSPLtop/yukonga/miuix/kmp/utils/**;->**(**)**
+Ltop/yukonga/miuix/kmp/utils/**;
+
+# Compose Pager / LazyColumn / 弹簧动画热路径
+HSPLandroidx/compose/foundation/pager/**;->**(**)**
+Landroidx/compose/foundation/pager/**;
+HSPLandroidx/compose/foundation/lazy/**;->**(**)**
+Landroidx/compose/foundation/lazy/**;
+HSPLandroidx/compose/animation/core/**;->**(**)**
+Landroidx/compose/animation/core/**;

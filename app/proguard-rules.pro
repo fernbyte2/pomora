@@ -1,30 +1,30 @@
-# ProGuard / R8 rules for Pomodoro (com.david.pomodoro)
+# ProGuard / R8 rules for Pomora (io.github.fernbyte2.pomora)
 # 依赖库（Room / DataStore / Compose / Miuix / kotlinx-serialization）自带 consumer rules，
 # 这里只保留本项目自身需要反射/序列化保持的类。
 
 # ---------------------------------------------------------------------------
 # kotlinx.serialization
-# Task / PomodoroSession 标注 @Serializable（JSON 备份导出用），
+# Task / PomoraSession 标注 @Serializable（JSON 备份导出用），
 # 保持编译器插件生成的 serializer 与 Companion 不被 R8 剥离/改名。
 # ---------------------------------------------------------------------------
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 -dontnote kotlinx.serialization.AnnotationsKt
 
--keep,includedescriptorclasses class com.david.pomodoro.**$$serializer { *; }
--keepclassmembers class com.david.pomodoro.** {
+-keep,includedescriptorclasses class io.github.fernbyte2.pomora.**$$serializer { *; }
+-keepclassmembers class io.github.fernbyte2.pomora.** {
     *** Companion;
 }
--keepclasseswithmembers class com.david.pomodoro.** {
+-keepclasseswithmembers class io.github.fernbyte2.pomora.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
 # ---------------------------------------------------------------------------
 # Room 实体
 # Room 生成的实现类直接引用实体 getter/setter，理论上无需 keep；
-# 但 @Serializable 的 Task/PomodoroSession 用 @Transient 标记了非 DB 字段，
+# 但 @Serializable 的 Task/PomoraSession 用 @Transient 标记了非 DB 字段，
 # 保守起见保持实体字段名与构造器，避免未来反射/序列化踩坑。
 # ---------------------------------------------------------------------------
--keep class com.david.pomodoro.data.model.** { *; }
+-keep class io.github.fernbyte2.pomora.data.model.** { *; }
 
 # ---------------------------------------------------------------------------
 # androidx.datastore:preferences —— protobuf-lite 运行时按「字段名」反射访问

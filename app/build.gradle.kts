@@ -15,13 +15,14 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.david.pomodoro"
+    namespace = "io.github.fernbyte2.pomora"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.david.pomodoro"
+        applicationId = "io.github.fernbyte2.pomora"
         minSdk = 26
         targetSdk = 37
+        // debug 不对外发布，沿用改造前的旧编号；release 的 1.0.0 在下方 androidComponents 里覆盖。
         versionCode = 26
         versionName = "1.4.5"
 
@@ -84,6 +85,19 @@ kotlin {
     jvmToolchain(21)
 }
 
+// 正式发布版的编号从这里起算：defaultConfig 里保留的是 debug 的旧编号，
+// release 变体在配置阶段被覆盖成 1.0.0 / 1，两套互不影响。
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType == "release") {
+            variant.outputs.forEach { output ->
+                output.versionCode?.set(1)
+                output.versionName?.set("1.0.0")
+            }
+        }
+    }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -110,6 +124,7 @@ dependencies {
 
     // Core & lifecycle
     implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")

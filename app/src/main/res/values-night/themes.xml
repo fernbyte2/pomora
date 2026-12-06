@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Pomodoro" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Pomora" parent="android:Theme.Material.NoActionBar" />
 </resources>

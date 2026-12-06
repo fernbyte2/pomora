@@ -1,4 +1,284 @@
 <resources>
-    <string name="app_name">番茄钟</string>
-    <string name="action_back">返回</string>
+    <!-- App & Navigation -->
+    <string name="app_name">Pomora</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_continue">Continue</string>
+
+    <string name="tab_timer">Timer</string>
+    <string name="tab_tasks">Tasks</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Duration & Time -->
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_seconds_int">%1$d s</string>
+    <string name="duration_seconds_decimal">%1$s s</string>
+    <string name="duration_pomodoros">%1$d pomodoros</string>
+
+    <!-- Timer Phases & Status -->
+    <string name="phase_work">Focus</string>
+    <string name="phase_short_break">Short Break</string>
+    <string name="phase_long_break">Long Break</string>
+
+    <string name="timer_round_work">Pomodoro %1$d/%2$d</string>
+    <string name="timer_round_break">%1$d completed</string>
+    <string name="timer_no_task">No linked task</string>
+    <string name="timer_upcoming">Up next: %1$s · %2$s</string>
+    <string name="timer_round_timeline">%1$d pomodoros per round</string>
+    <string name="timer_action_reset">Reset</string>
+    <string name="timer_action_skip">Skip</string>
+    <string name="timer_action_stop_alarm">Stop Alarm</string>
+    <string name="timer_action_start_phase">Start %1$s</string>
+    <string name="timer_action_pause">Pause</string>
+    <string name="timer_action_resume">Resume</string>
+    <string name="timer_action_next">Next</string>
+    <string name="timer_status_ringing">Alarm ringing, tap to stop</string>
+    <string name="timer_status_idle">Ready</string>
+    <string name="timer_status_running">Running</string>
+    <string name="timer_status_paused">Paused</string>
+    <string name="timer_status_completed">Completed</string>
+    <string name="timer_reset_snackbar">Current session reset</string>
+    <string name="timer_reset_undo">Undo</string>
+    <string name="timer_alarm_title">Time\'s Up</string>
+    <string name="timer_alarm_tap_to_stop">Tap anywhere to stop the alarm</string>
+    <string name="timer_alarm_auto_start">Will start %1$s automatically</string>
+    <string name="timer_alarm_manual_start">Will pause at the start of %1$s</string>
+
+    <!-- Timer Notification & Service -->
+    <string name="notification_channel_name">Pomora Timer</string>
+    <string name="notification_channel_desc">Ongoing notification while timer is active</string>
+    <string name="notification_phase_completed">%1$s completed</string>
+    <string name="notification_paused">Paused · %1$s %2$s</string>
+    <string name="notification_running">%1$s · %2$s</string>
+    <string name="notification_action_stop_alarm">Stop Alarm</string>
+
+    <!-- Tasks -->
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_action_new">New</string>
+    <string name="tasks_current_badge">Active</string>
+    <string name="tasks_action_edit">Edit</string>
+    <string name="tasks_empty_title">No tasks yet</string>
+    <string name="tasks_empty_subtitle">Create a task to start your first pomodoro</string>
+    <string name="tasks_create_button">New Task</string>
+    <string name="tasks_dialog_new_title">New Task</string>
+    <string name="tasks_dialog_edit_title">Edit Task</string>
+    <string name="tasks_field_title">Task name</string>
+    <string name="tasks_field_description">Description (optional)</string>
+    <string name="tasks_delete_title">Delete Task</string>
+    <string name="tasks_delete_summary">Pomora history for \"%1$s\" will be kept, and the task itself will be deleted.</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Stats</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_focus">Focus</string>
+    <string name="stats_break">Break</string>
+    <string name="stats_daily_goal">Daily Goal</string>
+    <string name="stats_trends">Trends</string>
+    <string name="stats_lifetime_title">All Time</string>
+    <string name="stats_lifetime_total_focus">Total focus</string>
+    <string name="stats_lifetime_completed">%1$d pomodoros completed</string>
+    <string name="stats_lifetime_empty">No completed pomodoros yet</string>
+    <string name="stats_range_total">Total %1$s</string>
+    <string name="stats_daily_average_focus">Daily average</string>
+
+    <string name="stats_range_week">This Week</string>
+    <string name="stats_range_month">This Month</string>
+    <string name="stats_range_year">This Year</string>
+    <string name="stats_axis_today">Today</string>
+    <string name="stats_axis_yesterday">Yesterday</string>
+    <string name="stats_axis_days_ago">%1$dd ago</string>
+    <string name="stats_axis_6_days_ago">6d ago</string>
+    <string name="stats_axis_15_days_ago">15d ago</string>
+    <string name="stats_axis_30_days_ago">30d ago</string>
+    <string name="stats_axis_half_year_ago">6m ago</string>
+    <string name="stats_axis_1_year_ago">1y ago</string>
+    <string name="stats_axis_this_week">This week</string>
+    <string name="stats_axis_weeks_ago">%1$dw ago</string>
+
+    <string name="stats_detail_focus_total">Total Focus</string>
+    <string name="stats_detail_daily_avg">Daily Average</string>
+    <string name="stats_detail_weekly_focus">Weekly Focus</string>
+    <string name="stats_detail_daily_focus">Daily Focus</string>
+    <string name="stats_detail_hourly_title">Hourly Distribution</string>
+    <string name="stats_detail_peak_hour">Most focused hour: %1$s</string>
+    <string name="stats_detail_not_enough_data">Not enough data yet</string>
+    <string name="stats_detail_ratio_title">Focus / Break Ratio</string>
+    <string name="stats_detail_focus_value">Focus %1$s</string>
+    <string name="stats_detail_break_value">Break %1$s</string>
+
+    <string name="hour_period_early_morning">%1$d AM</string>
+    <string name="hour_period_morning">%1$d AM</string>
+    <string name="hour_period_noon">%1$d PM</string>
+    <string name="hour_period_afternoon">%1$d PM</string>
+    <string name="hour_period_evening">%1$d PM</string>
+
+    <!-- Settings Main -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_interface">Interface</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_timer_title">Timer</string>
+    <string name="settings_timer_summary">Focus %1$d min · Short %2$d min · Long %3$d min</string>
+    <string name="settings_alarm_title">Alarm</string>
+    <string name="settings_alarm_summary_none">Silent</string>
+    <string name="settings_alarm_summary_vibrate">Vibrate only</string>
+    <string name="settings_alarm_summary_ring">Ring only</string>
+    <string name="settings_alarm_summary_both">Ring &amp; vibrate</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_backup_title">Backup &amp; Restore</string>
+    <string name="settings_backup_summary">Export or import tasks and focus history</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_section_developer">Developer</string>
+    <string name="settings_developer_mode_title">Developer Mode</string>
+    <string name="settings_developer_mode_summary">Show debugging options when enabled</string>
+    <string name="settings_logs_title">Logs</string>
+    <string name="settings_logs_summary">View runtime logs, filter by level, and export</string>
+    <string name="settings_logging_title">Log Recording</string>
+    <string name="settings_logging_summary">Stop writing log files when disabled</string>
+    <string name="settings_fast_timer_title">Fast Timer (Debug)</string>
+    <string name="settings_fast_timer_summary">5s focus / 65s short break for testing notifications and storage</string>
+    <string name="settings_checkerboard_title">Checkerboard Background (Debug)</string>
+    <string name="settings_checkerboard_summary">High-contrast pattern to inspect navbar and card blur</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_title">About Pomora</string>
+    <string name="settings_about_version">Version v%1$s</string>
+
+    <!-- Theme Screen -->
+    <string name="theme_title">Theme</string>
+    <string name="theme_section_appearance">Appearance</string>
+    <string name="theme_mode_title">Theme Mode</string>
+    <string name="theme_mode_summary">Controls light and dark appearance across the app</string>
+    <string name="theme_mode_system">Follow system</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+
+    <!-- Language Screen -->
+    <string name="language_title">Language</string>
+    <string name="language_section_interface">App Language</string>
+    <string name="language_follow_system">Follow system</string>
+    <string name="language_follow_system_summary">Use your device language</string>
+    <string name="language_more_title">More Languages</string>
+    <string name="language_more_summary">Additional languages may be added in future versions</string>
+
+    <!-- Timer Settings Screen -->
+    <string name="timer_settings_title">Timer</string>
+    <string name="timer_settings_section_focus">Focus</string>
+    <string name="timer_settings_focus_duration">Focus Duration</string>
+    <string name="timer_settings_section_break">Break</string>
+    <string name="timer_settings_short_break_duration">Short Break Duration</string>
+    <string name="timer_settings_long_break_duration">Long Break Duration</string>
+    <string name="timer_settings_long_break_interval">Long Break Interval</string>
+    <string name="timer_settings_section_behavior">Behavior</string>
+    <string name="timer_settings_auto_start_title">Auto-start Next Session</string>
+    <string name="timer_settings_auto_start_summary">Start the next session immediately after dismissing the alarm; when off, waits for you to start</string>
+    <string name="timer_settings_section_goal">Goal</string>
+    <string name="timer_settings_daily_goal">Daily Focus Goal</string>
+    <string name="timer_settings_section_notifications">Notifications</string>
+    <string name="timer_settings_notifications_title">Timer Notification</string>
+    <string name="timer_settings_notifications_summary">Show countdown in the notification bar while running</string>
+    <string name="timer_settings_simplified_progress_title">Simplified Progress</string>
+    <string name="timer_settings_simplified_progress_on">Show progress for the current session only</string>
+    <string name="timer_settings_simplified_progress_off">Show progress across the entire round (all focus and break sessions)</string>
+    <string name="timer_settings_section_dnd">Do Not Disturb</string>
+    <string name="timer_settings_dnd_title">Enable DND During Focus</string>
+    <string name="timer_settings_dnd_summary_granted">Automatically switch to Priority Only during focus, and restore on break or pause</string>
+    <string name="timer_settings_dnd_summary_denied">Requires Do Not Disturb access; toggling opens system settings</string>
+
+    <!-- Alarm Settings Screen -->
+    <string name="alarm_settings_title">Alarm</string>
+    <string name="alarm_settings_section_alert">Alerts</string>
+    <string name="alarm_settings_ring_title">Ring on Session End</string>
+    <string name="alarm_settings_ring_summary">Play alarm sound when a focus or break session ends</string>
+    <string name="alarm_settings_headphone_title">Headphone Mode</string>
+    <string name="alarm_settings_headphone_summary">Use media volume and route through headphones; unplugging falls back to media volume instead of alarm volume</string>
+    <string name="alarm_settings_vibrate_title">Vibrate on Session End</string>
+    <string name="alarm_settings_vibrate_summary">Vibrate in addition to ringing so alerts are noticeable in silent mode</string>
+    <string name="alarm_settings_section_ringtone">Ringtone</string>
+    <string name="alarm_settings_ringtone_title">Ringtone</string>
+    <string name="alarm_settings_ringtone_picker_title">Choose Ringtone</string>
+    <string name="alarm_settings_ringtone_current">Current: %1$s</string>
+    <string name="alarm_settings_ringtone_default">System default alarm</string>
+    <string name="alarm_settings_preview_ringtone_title">Preview Sound</string>
+    <string name="alarm_settings_preview_ringtone_media">Play once at media volume</string>
+    <string name="alarm_settings_preview_ringtone_alarm">Play once at alarm volume</string>
+    <string name="alarm_settings_section_volume">Volume</string>
+    <string name="alarm_settings_ring_volume">Ringtone Volume</string>
+    <string name="alarm_settings_section_vibration">Vibration</string>
+    <string name="alarm_settings_vibration_duration">Vibration Duration</string>
+    <string name="alarm_settings_vibration_interval">Vibration Interval</string>
+    <string name="alarm_settings_vibration_strength">Vibration Strength</string>
+    <string name="alarm_settings_preview_vibration_title">Preview Vibration</string>
+    <string name="alarm_settings_preview_vibration_summary">Vibrate once with the current pattern</string>
+
+    <!-- Backup Screen & Manager -->
+    <string name="backup_title">Backup &amp; Restore</string>
+    <string name="backup_section_backup">Backup</string>
+    <string name="backup_export_title">Export Backup</string>
+    <string name="backup_export_summary">Save all tasks and focus history as a JSON file</string>
+    <string name="backup_export_busy">Exporting…</string>
+    <string name="backup_section_restore">Restore</string>
+    <string name="backup_restore_title">Restore from Backup</string>
+    <string name="backup_restore_summary">Replace all current data with a backup file</string>
+    <string name="backup_restore_busy">Restoring…</string>
+    <string name="backup_hint_1">Backups include all tasks as well as every focus and break session.</string>
+    <string name="backup_hint_2">Restoring replaces all current data and cannot be undone.</string>
+    <string name="backup_hint_3">No restart required — tasks and stats refresh immediately after restore.</string>
+    <string name="backup_confirm_title">Restore from Backup</string>
+    <string name="backup_confirm_summary">This will overwrite all current tasks and focus history and cannot be undone. Continue?</string>
+    <string name="backup_export_success">Exported %1$d tasks and %2$d sessions</string>
+    <string name="backup_export_failed">Export failed</string>
+    <string name="backup_export_failed_reason">Write failed: %1$s</string>
+    <string name="backup_restore_success">Restored %1$d tasks and %2$d sessions</string>
+    <string name="backup_restore_failed">Restore failed</string>
+    <string name="backup_restore_failed_reason">Restore failed: %1$s</string>
+    <string name="backup_error_open_output">Unable to open selected location</string>
+    <string name="backup_error_open_input">File does not exist or cannot be read</string>
+    <string name="backup_error_invalid_format">Invalid backup file format</string>
+    <string name="backup_error_newer_version">Backup file version is newer; please update the app and try again</string>
+    <string name="backup_error_invalid_task_id">Invalid backup file (invalid task ID)</string>
+    <string name="backup_error_duplicate_task_id">Invalid backup file (duplicate task ID)</string>
+    <string name="backup_error_invalid_session_id">Invalid backup file (invalid session ID)</string>
+    <string name="backup_error_duplicate_session_id">Invalid backup file (duplicate session ID)</string>
+    <string name="backup_error_missing_task_ref">Invalid backup file (session references missing task)</string>
+
+    <!-- About, Credits, Licenses -->
+    <string name="about_title">About</string>
+    <string name="about_version_title">Version</string>
+    <string name="about_package_title">Package Name</string>
+    <string name="about_credits_title">Credits</string>
+    <string name="about_credits_summary">Attribution list for HyperNavBar, MIUIX, AndroidLiquidGlass, Tomato, and more</string>
+    <string name="about_license_summary">Released under AGPL-3.0 · Tap to view full text</string>
+    <string name="about_third_party_licenses_title">Third-Party Licenses</string>
+    <string name="about_third_party_licenses_summary">View versions and licenses of open-source components</string>
+    <string name="about_debug_only">%1$s (debug only)</string>
+
+    <string name="credits_title">Credits</string>
+    <string name="credits_intro">Significant parts of Pomora\'s UI, visual effects, and timer model come from the projects below. Each entry lists what was used; tap to open its upstream repository.</string>
+    <string name="credits_group_ui">UI &amp; Effects</string>
+    <string name="credits_group_timer">Timer &amp; Design References</string>
+    <string name="credit_hnb_summary">Top bar progressive blur, OS3 dynamic gradient background, About scroll fade, and system bar sync · Apache-2.0</string>
+    <string name="credit_miuix_summary">UI components, icons, progressive blur, floating tab bar, and back gesture · Apache-2.0</string>
+    <string name="credit_alg_summary">Glass refraction algorithm for the capsule lens · Apache-2.0</string>
+    <string name="credit_tomato_summary">Timer state machine, phase model, stats methodology, and settings hierarchy · GPL-3.0</string>
+    <string name="credit_deadliner_summary">Original glass recipe scales · MIT</string>
+
+    <string name="license_title">Third-Party Licenses</string>
+    <string name="license_section_libraries">Bundled Components</string>
+    <string name="license_section_texts">Full License Texts</string>
+    <string name="license_view_in_app">View full text in app</string>
+    <string name="license_loading">Loading license text…</string>
+
+    <!-- Logs -->
+    <string name="logs_title">Logs</string>
+    <string name="logs_action_clear">Clear</string>
+    <string name="logs_action_export">Export</string>
+    <string name="logs_export_chooser">Export Logs</string>
+    <string name="logs_search_placeholder">Search logs</string>
+    <string name="logs_level_all">All</string>
+    <string name="logs_empty">No logs yet</string>
 </resources>

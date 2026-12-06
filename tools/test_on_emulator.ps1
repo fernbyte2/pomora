@@ -1,4 +1,4 @@
-# Start the pomodoro emulator, install and launch the app.
+# Start the pomodoro emulator, install and launch the Pomora app.
 # Usage:
 #   .\tools\test_on_emulator.ps1            # windowed emulator
 #   .\tools\test_on_emulator.ps1 -Headless  # no window (CI / remote)
@@ -56,7 +56,7 @@ if (-not $NoInstall) {
     Write-Host 'Installing APK ...'
     & $adb install -r $apk
     Write-Host 'Launching app ...'
-    & $adb shell am start -n com.david.pomodoro/.MainActivity
+    & $adb shell am start -n io.github.fernbyte2.pomora/.MainActivity
     Write-Host ''
     Write-Host 'Useful commands:'
     Write-Host "  logcat:  $adb logcat -s AndroidRuntime:E"

@@ -1,0 +1,131 @@
+Pomora
+Copyright (C) 2026 fernbyte2
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See LICENSE for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+================================================================================
+THIRD-PARTY NOTICES
+================================================================================
+
+Portions of this software are derived from other projects. Files that contain
+derived code keep their original copyright and license headers; the summary
+below states which upstream each license covers, and the license that the file
+itself declares.
+
+--------------------------------------------------------------------------------
+1. HyperMusicCover — GNU AGPL-3.0
+   https://github.com/zyl6932/HyperMusicCover
+   Copyright (C) zyl6932 and contributors
+
+   Port source for the OS3 dynamic gradient background, the About-page scroll
+   fade and the system bar icon synchronization. The ported files additionally
+   descend from HyperNavBar and retain that project's Apache-2.0 file header
+   (see section 2); HyperMusicCover itself is distributed under AGPL-3.0.
+
+     app/src/main/java/io/github/fernbyte2/pomora/ui/effect/BgEffectBackground.kt
+     app/src/main/java/io/github/fernbyte2/pomora/ui/effect/BgEffectConfig.kt
+     app/src/main/java/io/github/fernbyte2/pomora/ui/effect/BgEffectPainter.kt
+     app/src/main/java/io/github/fernbyte2/pomora/ui/effect/BgEffectModifier.kt
+     app/src/main/java/io/github/fernbyte2/pomora/ui/effect/Os3BgFrag.kt
+
+--------------------------------------------------------------------------------
+2. HyperNavBar — Apache-2.0
+   https://github.com/HyperNavBar/HyperNavBar
+   Copyright (C) HyperNavBar contributors
+
+   Applies to the top-bar progressive blur, the OS3 dynamic gradient background
+   recipe, the About-page scroll fade and the system bar icon synchronization.
+   The five BgEffect*.kt files listed in section 1 carry this project's
+   "Licensed under the Apache License, Version 2.0" header verbatim.
+
+--------------------------------------------------------------------------------
+3. Miuix — Apache-2.0
+   https://github.com/compose-miuix-ui/miuix
+   Copyright (C) compose-miuix-ui contributors
+
+   Applies to the UI component set, icon resources, progressive blur, the
+   floating tab bar implementation and back-gesture handling.
+
+--------------------------------------------------------------------------------
+4. AndroidLiquidGlass — Apache-2.0
+   https://github.com/Kyant0/AndroidLiquidGlass
+   Copyright (C) Kyant0
+
+   Applies to the glass refraction algorithm for the capsule lens.
+
+--------------------------------------------------------------------------------
+5. HyperModifier — GNU GPL-3.0
+   https://github.com/AritxOnly/HyperModifier
+   Copyright (C) AritxOnly
+
+   Port source for the AGSL capsule-lens refraction shader (which in turn cites
+   AndroidLiquidGlass for the algorithm). Ported file:
+
+     app/src/main/java/io/github/fernbyte2/pomora/ui/glass/GlassRefractionShader.kt
+
+--------------------------------------------------------------------------------
+6. Tomato — GPL-3.0
+   https://github.com/nsh07/Tomato
+   Copyright (C) nsh07
+
+   Applies to the timer state machine design, the work / short-break /
+   long-break phase model, the statistics methodology and the settings
+   hierarchy. Reference only; no source files were copied verbatim.
+
+--------------------------------------------------------------------------------
+7. Deadliner — MIT
+   https://github.com/AritxOnly/Deadliner
+   Copyright (C) AritxOnly
+
+   Applies to the original glass recipe scales (blur radius, tint alpha).
+
+--------------------------------------------------------------------------------
+LICENSE COMPATIBILITY
+--------------------------------------------------------------------------------
+
+This application as a whole is distributed under AGPL-3.0. That choice is not
+arbitrary: it combines GPL-3.0 code (section 5) with AGPL-3.0 project material
+(section 1), and AGPL-3.0 is the strictest of the licenses involved, so it is
+the only license the combined work can carry. GPL-3.0 section 13 explicitly
+permits linking a GPL-3.0 work with an AGPL-3.0 work into a single combined
+work, with the AGPL-3.0 network terms applying to that combination.
+
+Complete corresponding source code for every distributed binary is available at
+https://github.com/fernbyte2/Pomora
+
+--------------------------------------------------------------------------------
+BUNDLED BINARIES
+--------------------------------------------------------------------------------
+
+The application bundles the following libraries as build dependencies. All are
+licensed under Apache-2.0 unless noted elsewhere in this file:
+
+  MIUIX Compose 0.9.4                  Apache-2.0
+  Jetpack Compose 1.12.1               Apache-2.0
+  Kotlin 2.4.21                        Apache-2.0
+  Kotlin Coroutines 1.9.0              Apache-2.0
+  AndroidX Room 2.7.1                  Apache-2.0
+  AndroidX DataStore 1.1.6             Apache-2.0
+  kotlinx.serialization 1.11.0         Apache-2.0
+  AndroidX Core 1.18.0                 Apache-2.0
+  AndroidX Activity 1.13.0             Apache-2.0
+  AndroidX Lifecycle 2.11.0            Apache-2.0
+  AndroidX Compose Material 3 1.5.0    Apache-2.0
+  LeakCanary 2.14 (debug builds only)  Apache-2.0
+
+The full license texts of AGPL-3.0 and Apache-2.0 ship inside the application
+and can be read offline at: Settings → About → Third-party licenses.
+
+--------------------------------------------------------------------------------
+ASSET LICENSES
+--------------------------------------------------------------------------------
+
+  app/src/main/assets/licenses/AGPL-3.0.txt    GNU Affero General Public License v3.0
+  app/src/main/assets/licenses/Apache-2.0.txt  Apache License, Version 2.0
