@@ -17,4 +17,11 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests, Lint, and Debug build
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --console=plain
+        id: build
+        continue-on-error: true
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      - name: Surface failure tail
+        if: steps.build.outcome == 'failure'
+        run: |
+          tail -n 40 "$RUNNER_TEMP/gradle.log" | sed 's/^/::error::/'
+          exit 1
