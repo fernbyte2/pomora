@@ -1,12 +1,20 @@
 package io.github.fernbyte2.pomora.ui.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
@@ -15,6 +23,7 @@ import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.nextCard
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlin.math.roundToInt
 
@@ -26,12 +35,21 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as PomoraApplication
     val timerConfig by app.timerConfig.collectAsStateWithLifecycle()
-    val notificationsEnabled by app.notificationsEnabled.collectAsStateWithLifecycle()
     val autoStartNext by app.autoStartNext.collectAsStateWithLifecycle()
     val simplifiedProgress by app.simplifiedProgress.collectAsStateWithLifecycle()
     val dailyGoalMinutes by app.dailyGoalMinutes.collectAsStateWithLifecycle()
     val dndEnabled by app.dndEnabled.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+
+    var notificationsGranted by remember { mutableStateOf(DndController.canPostNotifications(context)) }
+    var hasDndAccess by remember { mutableStateOf(DndController.hasAccess(context)) }
+
+    // 用户跳转系统设置授权后按返回回到本页时立即刷新权限状态。
+    LifecycleResumeEffect(Unit) {
+        notificationsGranted = DndController.canPostNotifications(context)
+        hasDndAccess = DndController.hasAccess(context)
+        onPauseOrDispose { }
+    }
 
     PageScaffold(title = stringResource(R.string.timer_settings_title), onBack = onBack) {
         item(key = "focus") {
@@ -85,7 +103,8 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
                     valueRange = 2f..12f,
                     steps = 12 - 2 - 1,
                     valueText = {
-                        resources.getString(R.string.duration_pomodoros, it.roundToInt())
+                        val count = it.roundToInt()
+                        resources.getQuantityString(R.plurals.duration_pomodoros, count, count)
                     },
                     onCommit = { interval ->
                         app.setTimerConfig(
@@ -125,11 +144,14 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
         item(key = "notifications") {
             SmallTitle(stringResource(R.string.timer_settings_section_notifications))
             Card(modifier = Modifier.nextCard().fillMaxWidth()) {
-                SwitchPreference(
+                ArrowPreference(
                     title = stringResource(R.string.timer_settings_notifications_title),
-                    summary = stringResource(R.string.timer_settings_notifications_summary),
-                    checked = notificationsEnabled,
-                    onCheckedChange = { app.setNotificationsEnabled(it) },
+                    summary = if (notificationsGranted) {
+                        stringResource(R.string.timer_settings_notifications_granted)
+                    } else {
+                        stringResource(R.string.timer_settings_notifications_denied)
+                    },
+                    onClick = { openAppNotificationSettings(context) },
                 )
                 SwitchPreference(
                     title = stringResource(R.string.timer_settings_simplified_progress_title),
@@ -149,14 +171,14 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
             Card(modifier = Modifier.nextCard().fillMaxWidth()) {
                 SwitchPreference(
                     title = stringResource(R.string.timer_settings_dnd_title),
-                    summary = if (DndController.hasAccess(context)) {
+                    summary = if (hasDndAccess) {
                         stringResource(R.string.timer_settings_dnd_summary_granted)
                     } else {
                         stringResource(R.string.timer_settings_dnd_summary_denied)
                     },
                     checked = dndEnabled,
                     onCheckedChange = { enabled ->
-                        if (enabled && !DndController.hasAccess(context)) {
+                        if (enabled && !hasDndAccess) {
                             DndController.openAccessSettings(context)
                         } else {
                             app.setDndEnabled(enabled)
@@ -165,5 +187,21 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+private fun openAppNotificationSettings(context: Context) {
+    val notificationIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching {
+        context.startActivity(notificationIntent)
+    }.onFailure {
+        val fallback = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(fallback) }
     }
 }

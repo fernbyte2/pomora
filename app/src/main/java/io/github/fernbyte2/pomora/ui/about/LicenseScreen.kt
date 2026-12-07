@@ -37,7 +37,7 @@ fun LicenseScreen(onBack: () -> Unit) {
                     ArrowPreference(
                         title = library.name,
                         summary = "$version · ${library.license}",
-                        onClick = { uriHandler.openUri(library.website) },
+                        onClick = { runCatching { uriHandler.openUri(library.website) } },
                     )
                 }
             }

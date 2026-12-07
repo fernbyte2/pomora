@@ -3,6 +3,7 @@ package io.github.fernbyte2.pomora.timer
 import android.os.SystemClock
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.data.model.Task
 import io.github.fernbyte2.pomora.data.repository.TimerSessionWriter
 import io.github.fernbyte2.pomora.logger.Logger
 import io.github.fernbyte2.pomora.service.DndController
@@ -29,18 +30,22 @@ import kotlinx.coroutines.launch
 /**
  * 应用级计时控制器：状态机 + 协程 ticker + 前台服务通知 + 入库。
  *
- * 放在 Application 作用域（不是 ViewModel 里），这样页面销毁/旋转不会丢计时；
- * 计时期间由前台服务保活，通知每秒刷新。
+ * 状态机和本地可变状态全部在主线程（`Dispatchers.Main.immediate`）串行读写，
+ * 避免 UI 操作与后台 ticker 并发竞争无锁的 [TimerStateMachine]；
+ * 数据库写入单独切到 `Dispatchers.IO` 异步执行。
  *
- * 阶段 14 改变了「阶段走完」的语义（对齐 Tomato）：
- * 时间到了不再自己往下跑，而是响铃 + 振动，同时把状态机推进到**下一阶段的起点并停住**。
- * 用户按停闹钟之后，才按「自动开始下一阶段」的开关决定要不要接着计时。
- * 这样「响铃」才真的是一个需要被处理的提醒，而不是一个被忽略的背景音。
+ * 阶段结束语义：时间到了先响铃 + 振动，同时把状态机推进到下一阶段的起点并停住，
+ * 并在 [completedPhase] 中保留刚结束的阶段供通知栏准确展示；用户按停闹钟之后，
+ * 再按「自动开始下一阶段」的开关决定要不要接着计时。
  */
 class TimerController(private val app: PomoraApplication) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** 状态机串行调度域（主线程）；数据库写入显式切到 Dispatchers.IO。 */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val machine = TimerStateMachine(app.timerConfig.value)
+
     // 懒加载写入器：计时页首帧构造 TimerController 时不触发主线程 Room 数据库初始化。
     private val writer: TimerSessionWriter by lazy { app.timerSessionWriter }
 
@@ -68,20 +73,11 @@ class TimerController(private val app: PomoraApplication) {
      */
     private var alarmRinging = false
 
-    /**
-     * 上一次「重置」前的快照，供撤销用。
-     *
-     * 只保留最近一次：连续重置两次，第一次的快照已被覆盖，
-     * 撤销回去也只是回到第二次重置前的状态 —— 这与用户的直觉一致。
-     */
-    private var undoSnapshot: ResetSnapshot? = null
+    /** 刚自然结束的阶段，响铃期间保留以供通知栏显示「XX 已完成」，按停或切换操作后清空。 */
+    private var completedPhase: TimerPhase? = null
 
-    /** 重置前的状态快照。 */
-    private data class ResetSnapshot(
-        val phase: TimerPhase,
-        val status: TimerStatus,
-        val remainingMillis: Long
-    )
+    /** 上一次「重置」前的快照（含待提交放弃记录），供 Snackbar 撤销用。 */
+    private val resetUndoBuffer = ResetUndoBuffer()
 
     init {
         scope.launch {
@@ -99,6 +95,8 @@ class TimerController(private val app: PomoraApplication) {
             dismissAlarm(startNext = true)
             return
         }
+        commitResetAbandon()
+        completedPhase = null
         when (machine.status) {
             TimerStatus.IDLE -> {
                 phaseStartedAt = System.currentTimeMillis()
@@ -129,8 +127,10 @@ class TimerController(private val app: PomoraApplication) {
      */
     fun dismissAlarm(startNext: Boolean = app.autoStartNext.value) {
         if (!alarmRinging) return
+        commitResetAbandon()
         PhaseAlerter.stopAll(app)
         alarmRinging = false
+        completedPhase = null
         if (startNext && machine.status == TimerStatus.IDLE) {
             phaseStartedAt = System.currentTimeMillis()
             machine.start(now())
@@ -144,20 +144,28 @@ class TimerController(private val app: PomoraApplication) {
     /**
      * 重置当前阶段。
      *
-     * 重置是不可逆的用户预期里最容易被误触的一个动作，所以这里留一份快照，
-     * 计时页可以弹一条带「撤销」的提示。返回是否真的产生了可撤销的快照。
+     * 重置前不立刻把放弃记录写入数据库，而是暂存进撤销缓冲：
+     * - 用户点了「撤销」就直接丢弃，不会残留幽灵 `CANCELLED` 记录；
+     * - 撤销提示消失或用户执行下一次操作时，再由 [commitResetAbandon] 正式落库。
      */
     fun reset(): Boolean {
         // 已经空闲时重置是空操作，别弹提示。
         if (machine.status == TimerStatus.IDLE && machine.remainingMillis == machine.totalMillis) {
             return false
         }
-        undoSnapshot = ResetSnapshot(
-            phase = machine.phase,
-            status = machine.status,
-            remainingMillis = machine.remainingMillis
+        val pendingAbandon = buildPendingAbandonOrNull()
+        val flushed = resetUndoBuffer.capture(
+            ResetSnapshot(
+                phase = machine.phase,
+                status = machine.status,
+                remainingMillis = machine.remainingMillis,
+                pendingAbandon = pendingAbandon,
+            )
         )
-        recordAbandonedIfNeeded()
+        if (flushed != null) {
+            persistAbandonedWork(flushed)
+        }
+        completedPhase = null
         machine.reset()
         Logger.i("Timer", "重置当前阶段")
         afterStateChange()
@@ -166,8 +174,7 @@ class TimerController(private val app: PomoraApplication) {
 
     /** 撤销上一次重置；没有快照时返回 false。 */
     fun undoReset(): Boolean {
-        val snapshot = undoSnapshot ?: return false
-        undoSnapshot = null
+        val snapshot = resetUndoBuffer.undo() ?: return false
         machine.restore(
             phase = snapshot.phase,
             status = snapshot.status,
@@ -183,19 +190,26 @@ class TimerController(private val app: PomoraApplication) {
         return true
     }
 
+    /** 撤销窗口结束（或被新操作覆盖）时，将暂存的放弃记录真正落库。 */
+    fun commitResetAbandon() {
+        val pending = resetUndoBuffer.commit() ?: return
+        persistAbandonedWork(pending)
+    }
+
     /** 跳过当前阶段，直接进入下一阶段并继续计时。 */
     fun skip() {
+        commitResetAbandon()
         // 跳过不该在闹钟响着的时候被用：用户按跳过是想「这一阶段不要了」，
         // 那先把闹钟停掉再跳，否则会一边跳阶段一边继续响。
         if (alarmRinging) {
             PhaseAlerter.stopAll(app)
             alarmRinging = false
         }
-        undoSnapshot = null
-        recordAbandonedIfNeeded()
+        completedPhase = null
+        buildPendingAbandonOrNull()?.let { persistAbandonedWork(it) }
         machine.skip(now())
         phaseStartedAt = System.currentTimeMillis()
-        Logger.i("Timer", "跳过 ${machine.phase.label}")
+        Logger.i("Timer", "跳过，进入 ${machine.phase.label}")
         afterStateChange()
     }
 
@@ -206,6 +220,39 @@ class TimerController(private val app: PomoraApplication) {
         taskTitle = title
         Logger.i("Timer", "关联任务：${title ?: "无"}")
         _state.update { it.copy(taskTitle = title) }
+        if (serviceRunning) {
+            syncService(force = true)
+        }
+    }
+
+    /**
+     * 备份恢复覆盖全部任务后，同步或解绑当前计时关联任务，
+     * 避免残留已失效的 taskId 导致外键错误或任务标题错位。
+     */
+    fun syncBoundTaskAfterRestore(restoredTasks: List<Task>) {
+        scope.launch {
+            val currentId = selectedTaskId ?: return@launch
+            val matched = restoredTasks.firstOrNull { it.id == currentId }
+            if (matched == null) {
+                attachTask(null, null)
+            } else if (matched.title != taskTitle) {
+                attachTask(matched.id, matched.title)
+            }
+        }
+    }
+
+    /** 设置页切换 DND 开关时立即同步系统勿扰状态。 */
+    fun syncDnd() {
+        scope.launch {
+            applyDnd()
+        }
+    }
+
+    /** 前台服务被系统销毁时复位本地运行标记。 */
+    fun onServiceDestroyed() {
+        scope.launch {
+            serviceRunning = false
+        }
     }
 
     private fun afterStateChange() {
@@ -262,7 +309,7 @@ class TimerController(private val app: PomoraApplication) {
      * 阶段自然走完。
      *
      * 顺序很重要：先把这一段落库（此时 [machine] 还停在这一段的末尾，
-     * 拿得到正确的阶段与时长），再推进到下一阶段并**停在起点**，
+     * 拿得到正确的阶段与时长），记下 [completedPhase]，再推进到下一阶段并**停在起点**，
      * 最后响铃并把服务同步成「闹钟中」的样子。
      */
     private fun onPhaseCompleted(event: TimerEvent.PhaseCompleted) {
@@ -271,7 +318,7 @@ class TimerController(private val app: PomoraApplication) {
         if (event.phase == TimerPhase.WORK) {
             val duration = machine.config.workMillis
             val taskId = selectedTaskId
-            scope.launch {
+            ioScope.launch {
                 writer.recordCompletedWork(
                     taskId = taskId,
                     startedAt = startedAt,
@@ -283,7 +330,7 @@ class TimerController(private val app: PomoraApplication) {
         } else {
             // 休息也落库，统计页才算得出「专注 vs 休息」的比例。
             val duration = machine.config.durationOf(event.phase)
-            scope.launch {
+            ioScope.launch {
                 writer.recordCompletedBreak(
                     startedAt = startedAt,
                     durationMillis = duration,
@@ -292,8 +339,9 @@ class TimerController(private val app: PomoraApplication) {
             }
             Logger.d("Timer", "完成 ${event.phase.label}，写入记录")
         }
-        undoSnapshot = null
+        commitResetAbandon()
 
+        completedPhase = event.phase
         // 推进到下一阶段，但不开跑 —— 等用户按停闹钟。
         machine.advance(now(), autoStart = false)
         alarmRinging = true
@@ -305,27 +353,38 @@ class TimerController(private val app: PomoraApplication) {
         syncService(force = true)
     }
 
-    private fun recordAbandonedIfNeeded() {
-        if (machine.phase != TimerPhase.WORK) return
-        if (machine.status != TimerStatus.RUNNING && machine.status != TimerStatus.PAUSED) return
+    private fun buildPendingAbandonOrNull(): PendingAbandon? {
+        if (machine.phase != TimerPhase.WORK) return null
+        if (machine.status != TimerStatus.RUNNING && machine.status != TimerStatus.PAUSED) return null
         val elapsed = machine.elapsedMillis
-        if (elapsed < TimerSessionWriter.MIN_ABANDON_MILLIS) return
-        val startedAt = phaseStartedAt
-        val taskId = selectedTaskId
-        scope.launch {
-            writer.recordAbandonedWork(taskId = taskId, startedAt = startedAt, elapsedMillis = elapsed)
+        if (elapsed < TimerSessionWriter.MIN_ABANDON_MILLIS) return null
+        return PendingAbandon(
+            taskId = selectedTaskId,
+            startedAt = phaseStartedAt,
+            elapsedMillis = elapsed,
+        )
+    }
+
+    private fun persistAbandonedWork(abandon: PendingAbandon) {
+        ioScope.launch {
+            writer.recordAbandonedWork(
+                taskId = abandon.taskId,
+                startedAt = abandon.startedAt,
+                elapsedMillis = abandon.elapsedMillis,
+            )
         }
     }
 
     private fun ensureService() {
-        if (serviceRunning) return
-        TimerService.start(app, notificationState())
-        serviceRunning = true
-        lastServiceSync = now()
+        if (serviceRunning && TimerService.isForegroundRunning) return
+        if (TimerService.start(app, notificationState())) {
+            serviceRunning = true
+            lastServiceSync = now()
+        }
     }
 
     private fun syncService(force: Boolean = false) {
-        if (!serviceRunning) {
+        if (!serviceRunning || !TimerService.isForegroundRunning) {
             if (machine.status == TimerStatus.RUNNING || alarmRinging) ensureService()
             return
         }
@@ -336,23 +395,17 @@ class TimerController(private val app: PomoraApplication) {
     }
 
     private fun stopService() {
-        if (!serviceRunning) return
+        if (!serviceRunning && !TimerService.isForegroundRunning) return
         TimerService.stop(app)
         serviceRunning = false
     }
 
-    /**
-     * 通知栏内容。
-     *
-     * 阶段 14 起两处改动：
-     * - 进度默认显示**整轮**（[TimerUiState.roundProgress]），只有开了「简化进度」才退回单阶段。
-     *   这是用户明确要求的默认值：单阶段进度在休息时总是从 0 重新开始，看不出「今天还剩几轮」。
-     * - 闹钟响着时标题换成「XX 已完成」，并让服务挂上「停止闹钟」按钮。
-     */
     /** 语言切换时刷新运行中的前台通知文案。 */
     fun refreshNotificationLanguage() {
-        if (serviceRunning) {
-            syncService(force = true)
+        scope.launch {
+            if (serviceRunning) {
+                syncService(force = true)
+            }
         }
     }
 
@@ -360,8 +413,9 @@ class TimerController(private val app: PomoraApplication) {
         val res = app.appLocalizedContext().resources
         val snapshot = _state.value
         val phaseLabel = res.getString(snapshot.phase.labelRes)
+        val completedLabel = res.getString(resolveNotificationCompletedPhase(snapshot).labelRes)
         val title = when {
-            snapshot.alarmRinging -> res.getString(R.string.notification_phase_completed, phaseLabel)
+            snapshot.alarmRinging -> res.getString(R.string.notification_phase_completed, completedLabel)
             snapshot.status == TimerStatus.PAUSED ->
                 res.getString(R.string.notification_paused, phaseLabel, snapshot.timeText)
             else -> res.getString(R.string.notification_running, phaseLabel, snapshot.timeText)
@@ -380,7 +434,10 @@ class TimerController(private val app: PomoraApplication) {
     }
 
     private fun publish() {
-        _state.value = machine.toUiState(taskTitle).copy(alarmRinging = alarmRinging)
+        _state.value = machine.toUiState(taskTitle).copy(
+            alarmRinging = alarmRinging,
+            completedPhase = completedPhase,
+        )
     }
 
     private fun now(): Long = SystemClock.elapsedRealtime()
@@ -404,12 +461,6 @@ class TimerController(private val app: PomoraApplication) {
         }
     }
 
-    /**
-     * 阶段结束提醒。
-     *
-     * 开关与铃声都读 [PomoraApplication] 的 StateFlow：设置页改完立刻生效，
-     * 不需要把配置再传一遍进来。
-     */
     private fun alert() {
         PhaseAlerter.alert(
             context = app,
@@ -438,11 +489,59 @@ class TimerController(private val app: PomoraApplication) {
         currentPhaseIndex = roundIndex(),
         roundElapsedMillis = roundProgress().first,
         roundTotalMillis = roundProgress().second,
-        alarmRinging = alarmRinging
+        alarmRinging = alarmRinging,
+        completedPhase = completedPhase,
     )
 
     companion object {
         private const val TICK_INTERVAL_MS = 200L
         private const val SERVICE_SYNC_INTERVAL_MS = 1_000L
+
+        /** 闹钟响铃时用于通知标题的「刚完成阶段」解析，供单测直接验证。 */
+        internal fun resolveNotificationCompletedPhase(state: TimerUiState): TimerPhase =
+            state.completedPhase ?: state.phase
+    }
+}
+
+/** 待落库的放弃会话信息（在重置撤销窗口关闭前暂存，撤销后直接丢弃）。 */
+internal data class PendingAbandon(
+    val taskId: Long?,
+    val startedAt: Long,
+    val elapsedMillis: Long,
+)
+
+/** 重置前的状态快照。 */
+internal data class ResetSnapshot(
+    val phase: TimerPhase,
+    val status: TimerStatus,
+    val remainingMillis: Long,
+    val pendingAbandon: PendingAbandon?,
+)
+
+/** 纯 Kotlin 撤销缓冲区：将「重置暂存 / 撤销取消落库 / 窗口结束落库」隔离以便 JVM 单元测试。 */
+internal class ResetUndoBuffer {
+    private var snapshot: ResetSnapshot? = null
+
+    /**
+     * 存入新的重置快照；若上一次仍有未提交的放弃记录，将其返回给调用方落库。
+     */
+    fun capture(next: ResetSnapshot): PendingAbandon? {
+        val previous = snapshot?.pendingAbandon
+        snapshot = next
+        return previous
+    }
+
+    /** 撤销本次重置，返回原快照并丢弃暂存的放弃记录。 */
+    fun undo(): ResetSnapshot? {
+        val current = snapshot ?: return null
+        snapshot = null
+        return current
+    }
+
+    /** 撤销窗口结束或被新动作覆盖时提交暂存的放弃记录。 */
+    fun commit(): PendingAbandon? {
+        val pending = snapshot?.pendingAbandon
+        snapshot = null
+        return pending
     }
 }

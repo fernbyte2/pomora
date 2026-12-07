@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
@@ -55,7 +56,7 @@ fun AlarmSettingsScreen(onBack: () -> Unit) {
     val resources = LocalResources.current
 
     DisposableEffect(Unit) {
-        onDispose { PhaseAlerter.stopAll(context) }
+        onDispose { PhaseAlerter.stopPreview(context) }
     }
 
     val picker = rememberLauncherForActivityResult(
@@ -80,14 +81,15 @@ fun AlarmSettingsScreen(onBack: () -> Unit) {
                 RingtoneManager.TYPE_ALARM or RingtoneManager.TYPE_NOTIFICATION
             )
             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            // 静音统一由顶部的「阶段结束响铃」开关控制，避免选静音返回 null 与「系统默认闹钟」语义冲突。
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
             putExtra(
                 RingtoneManager.EXTRA_RINGTONE_TITLE,
                 resources.getString(R.string.alarm_settings_ringtone_picker_title),
             )
             putExtra(
                 RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                ringtoneUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                ringtoneUri?.let { runCatching { it.toUri() }.getOrNull() }
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             )
         }
@@ -247,7 +249,7 @@ private fun ringtoneLabel(context: Context, resources: Resources, ringtoneUri: S
     val defaultLabel = resources.getString(R.string.alarm_settings_ringtone_default)
     if (ringtoneUri == null) return defaultLabel
     return runCatching {
-        val uri = Uri.parse(ringtoneUri)
+        val uri = ringtoneUri.toUri()
         RingtoneManager.getRingtone(context, uri)?.getTitle(context)
     }.getOrNull() ?: defaultLabel
 }

@@ -47,7 +47,7 @@ Pomora is a **Pomodoro technique timer** that follows the visual language of Xia
 
 - **Android 8.0 (API 26) minimum, targetSdk 37.** Verified on a physical device and fully validated on an API 37 emulator.
 - **No frosted glass below API 33**: those systems lack `RuntimeShader`, so glass falls back to a translucent solid color. Functionality is unaffected, only the blur is missing.
-- **Background timing relies on a foreground service**: some vendor ROMs kill background processes. Whitelist the app in system settings, otherwise the timer notification may stop updating while the screen is off (the timer itself is not lost — it re-syncs when you return).
+- **Background timing relies on a foreground service**: some vendor ROMs kill background processes, so whitelist the app in system settings. While the process stays alive, returning from screen-off automatically re-syncs the remaining time; however, if the OS forcibly kills the process, restoring an active timer across process death is not yet supported (planned for a future release).
 - **Do Not Disturb requires manual authorization**: `ACCESS_NOTIFICATION_POLICY` is a special permission that must be granted separately in system settings.
 - **No cloud sync**: no account, no server. Data stays local; use JSON backup to migrate.
 
@@ -108,7 +108,7 @@ Requires JDK 21 and the Android SDK (`compileSdk 37`, `build-tools 36.0.0`).
 
 ```bash
 git clone https://github.com/fernbyte2/pomora.git
-cd Pomora
+cd pomora
 ./gradlew :app:assembleDebug
 ```
 
@@ -134,7 +134,7 @@ The output is at `app/build/outputs/apk/debug/app-debug.apk`.
 app/src/main/java/io/github/fernbyte2/pomora/
 ├── MainActivity.kt              # Entry: enableEdgeToEdge + PomoraTheme
 ├── DetailActivity.kt            # Secondary page host (separate Activity, system window transition)
-├── PomoraApp.kt                 # Scaffold + Pager + floating tab bar + NavHost
+├── PomoraApp.kt                 # Scaffold + Pager + floating tab bar
 ├── PomoraApplication.kt         # Manual DI: database, repositories, logging
 ├── data/
 │   ├── model/                   # Task / PomoraSession / SessionPhase / SessionStatus
@@ -159,7 +159,7 @@ app/src/main/java/io/github/fernbyte2/pomora/
 
 - **Timer state is not held in a ViewModel**: `TimerController` is a singleton on `PomoraApplication`, so page destruction, rotation, and Activity switches do not affect timing — the UI just reads the current state when it returns.
 - **The state machine is pure Kotlin**: `util/TimerStateMachine` takes the current time from its caller, so pause / skip / phase transitions can all run as JVM unit tests on a virtual clock instead of waiting 25 real minutes.
-- **The notification updates every 200ms**: smooth progress requires that frequency, so the channel is set to `IMPORTANCE_LOW` to keep it silent, and the alarm is a separate one-shot `Ringtone` — that keeps the two volumes independent.
+- **The UI ticks every 200ms while the ongoing notification syncs once per second**: frequent updates keep the timer smooth, so the notification channel is set to `IMPORTANCE_LOW` to stay silent, while phase-end alerts play through a separate `Ringtone` so the two volumes stay independent.
 - **Settings read a single snapshot Flow**: opening ~20 separate coroutines for ~20 settings would trigger 20 DataStore reads on cold start; merging them into one reduces startup cost.
 - **Secondary pages are separate Activities**: system window transitions feel more responsive than in-Compose navigation, at the cost of non-overlapping ViewModel scopes across Activities — so detail pages query the database themselves.
 

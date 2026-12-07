@@ -87,8 +87,6 @@ internal fun BarChart(
     val gapPx = with(density) { gap.toPx() }
     val maxValue = remember(values) { values.maxOrNull()?.coerceAtLeast(1) ?: 1 }
     val fadedBarColor = remember(barColor) { barColor.copy(alpha = 0.55f) }
-    val resources = LocalResources.current
-    val hourLabels = remember(resources) { List(24) { hourLabel(resources, it) } }
     var selection by remember(values) { mutableStateOf<BarSelection?>(null) }
 
     // 绘制与点击直接读取 DrawScope / PointerInputScope 的 size.width，

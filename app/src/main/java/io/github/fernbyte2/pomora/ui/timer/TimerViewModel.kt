@@ -27,5 +27,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun undoReset(): Boolean = controller.undoReset()
 
+    /** 重置撤销提示关闭且未被撤销时，把暂存的放弃记录正式落库。 */
+    fun commitResetAbandon() = controller.commitResetAbandon()
+
     fun skip() = controller.skip()
 }

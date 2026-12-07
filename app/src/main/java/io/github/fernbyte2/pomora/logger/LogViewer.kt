@@ -1,6 +1,10 @@
 package io.github.fernbyte2.pomora.logger
 
+import android.content.Context
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 日志级别。 */
 enum class LogLevel(val label: String) {
@@ -21,13 +25,13 @@ data class LogEntry(
 )
 
 /**
- * 日志读取/过滤：从 FileLogger 写出的日志文件里解析出 [LogEntry] 列表。
+ * 日志读取/过滤/导出：从 FileLogger 写出的日志文件里解析出 [LogEntry] 列表。
  */
 object LogViewer {
 
     private val lineRegex = Regex("""^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(\w+)] ([^:]+): (.*)$""")
 
-    /** 读取所有日志文件（倒序，新文件在前），合并成日志行。 */
+    /** 读取所有日志文件（倒序，新文件在前），合并成日志行。应在后台 IO 线程调用。 */
     fun readAll(level: LogLevel, query: String): List<LogEntry> {
         val files = FileLogger.listLogFiles()
         val entries = mutableListOf<LogEntry>()
@@ -43,6 +47,8 @@ object LogViewer {
 
     fun clearAll() = FileLogger.deleteAll()
 
+    suspend fun clearAllAndWait() = FileLogger.deleteAllAndWait()
+
     fun exportAll(): String {
         val files = FileLogger.listLogFiles()
         return buildString {
@@ -54,6 +60,20 @@ object LogViewer {
                 appendLine()
             }
         }
+    }
+
+    /**
+     * 将全部日志写入 `cacheDir/shared_logs/` 下的临时 `.txt` 文件供 `FileProvider` 分享，
+     * 避免通过 `Intent.EXTRA_TEXT` 传递大段文本触发 `TransactionTooLargeException`。
+     */
+    fun exportToFile(context: Context): File {
+        val dir = File(context.cacheDir, SHARED_LOGS_DIR).apply { mkdirs() }
+        // 清理历史临时导出文件，只留本次这份。
+        dir.listFiles()?.forEach { runCatching { it.delete() } }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+        val outFile = File(dir, "pomora-logs-$stamp.txt")
+        outFile.writeText(exportAll(), Charsets.UTF_8)
+        return outFile
     }
 
     private fun parseFile(file: File): List<LogEntry> {
@@ -100,4 +120,6 @@ object LogViewer {
         if (query.isBlank()) return true
         return entry.raw.contains(query, ignoreCase = true)
     }
+
+    private const val SHARED_LOGS_DIR = "shared_logs"
 }

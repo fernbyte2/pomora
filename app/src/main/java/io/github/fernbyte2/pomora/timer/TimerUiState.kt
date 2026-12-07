@@ -35,6 +35,8 @@ data class TimerUiState(
     val roundElapsedMillis: Long = 0L,
     val roundTotalMillis: Long = 0L,
     val alarmRinging: Boolean = false,
+    /** 刚自然结束、正在响铃等待按停的阶段（与已推进的下一阶段 [phase] 区分）。 */
+    val completedPhase: TimerPhase? = null,
 ) {
     val progress: Float
         get() = if (totalMillis <= 0L) {
@@ -63,7 +65,11 @@ data class TimerUiState(
         return when (phase) {
             TimerPhase.WORK -> resources.getString(R.string.timer_round_work, round, interval)
             TimerPhase.SHORT_BREAK, TimerPhase.LONG_BREAK ->
-                resources.getString(R.string.timer_round_break, completedWorkSessions)
+                resources.getQuantityString(
+                    R.plurals.timer_round_break,
+                    completedWorkSessions,
+                    completedWorkSessions,
+                )
         }
     }
 

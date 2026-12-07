@@ -47,7 +47,7 @@ Pomora 是一个**番茄工作法计时器**，界面沿用了 Xiaomi HyperOS �
 
 - **最低 Android 8.0（API 26），targetSdk 37**。已在真机安装运行，并在 API 37 模拟器上完整验证
 - **API < 33 无磨砂玻璃**：这些系统没有 `RuntimeShader`，玻璃会降级为半透明实色。功能不受影响，只是没有模糊
-- **后台计时依赖前台服务**：部分国产 ROM 会清理后台，需要在系统设置里给本应用加白名单，否则息屏后计时通知可能停更（计时本身不丢，回来会自己校准）
+- **后台计时依赖前台服务**：部分国产 ROM 会清理后台，需要在系统设置里给本应用加白名单。进程存活时息屏回来会自动校准剩余时间；但若系统强杀应用进程，当前版本尚不支持重启后自动恢复进行中的计时（计划在后续版本补齐）
 - **勿扰模式需要手动授权**：`ACCESS_NOTIFICATION_POLICY` 属于特殊权限，得在系统设置里单独给
 - **不做云同步**：没有账号、没有服务器，数据只在本地，迁移请用 JSON 备份
 
@@ -108,7 +108,7 @@ Pomora 是一个**番茄工作法计时器**，界面沿用了 Xiaomi HyperOS �
 
 ```bash
 git clone https://github.com/fernbyte2/pomora.git
-cd Pomora
+cd pomora
 ./gradlew :app:assembleDebug
 ```
 
@@ -133,7 +133,7 @@ cd Pomora
 app/src/main/java/io/github/fernbyte2/pomora/
 ├── MainActivity.kt              # 入口：enableEdgeToEdge + PomoraTheme
 ├── DetailActivity.kt            # 二级页宿主（独立 Activity 走系统窗口转场）
-├── PomoraApp.kt                 # Scaffold + Pager + 悬浮 Tab 栏 + NavHost
+├── PomoraApp.kt                 # Scaffold + Pager + 悬浮 Tab 栏
 ├── PomoraApplication.kt         # 手动 DI：数据库、仓库、日志初始化
 ├── data/
 │   ├── model/                   # Task / PomoraSession / SessionPhase / SessionStatus
@@ -158,7 +158,7 @@ app/src/main/java/io/github/fernbyte2/pomora/
 
 - **计时状态不放在 ViewModel 里**：`TimerController` 是挂在 `PomoraApplication` 上的单例，页面销毁、旋转、切 Activity 都不影响计时，回来读一次当前状态即可
 - **状态机是纯 Kotlin**：`util/TimerStateMachine` 由调用方传入时间，所以能用虚拟时钟把暂停 / 跳过 / 阶段切换全部跑成 JVM 单测，不用真等 25 分钟
-- **通知每 200ms 刷新一次**：进度条要平滑就得这么频繁，于是通知渠道设为 `IMPORTANCE_LOW` 保持静音，响铃另走一次性 `Ringtone`，两者音量才互不干扰
+- **计时界面每 200ms 刷新、常驻通知每秒同步一次**：进度条更新频率高，因此通知渠道设为 `IMPORTANCE_LOW` 保持静音，阶段结束响铃另走独立 `Ringtone`，两者音量互不干扰
 - **设置读的是单条 snapshot Flow**：约 20 个设置项如果各开一条协程，冷启动就会同时拉起 20 个 DataStore 读取；合并成一条后启动开销降下来
 - **二级页是独立 Activity**：进/出用系统窗口转场，比 Compose 内部导航更跟手，代价是跨 Activity 的 ViewModel 作用域不重叠——所以详情页自己查一遍库
 

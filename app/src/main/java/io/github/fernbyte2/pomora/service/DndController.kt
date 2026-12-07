@@ -54,6 +54,17 @@ object DndController {
             Logger.d("Dnd", "没有勿扰访问权限，跳过")
             return
         }
+        if (enabled && !appliedByUs) {
+            val current = runCatching { manager.currentInterruptionFilter }
+                .getOrDefault(NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+            if (current != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                current != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+            ) {
+                // 用户或系统日程已经开启了勿扰：不要接管，也绝不在专注结束时帮用户关掉。
+                Logger.i("Dnd", "系统已处于勿扰模式（filter=$current），不接管")
+                return
+            }
+        }
         val filter = if (enabled) {
             NotificationManager.INTERRUPTION_FILTER_PRIORITY
         } else {

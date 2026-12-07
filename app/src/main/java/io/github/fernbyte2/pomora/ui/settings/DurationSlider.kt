@@ -2,7 +2,7 @@ package io.github.fernbyte2.pomora.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -22,7 +22,7 @@ internal fun DurationSlider(
     valueText: (Float) -> String,
     onCommit: (Float) -> Unit,
 ) {
-    var local by remember(value) { mutableStateOf(value) }
+    var local by remember(value) { mutableFloatStateOf(value) }
     SliderPreference(
         value = local,
         onValueChange = { local = it },

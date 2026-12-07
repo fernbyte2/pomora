@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -179,7 +180,7 @@ private fun LifetimeCard(totalFocusMinutes: Int, totalCount: Int) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = if (totalCount > 0) {
-                    stringResource(R.string.stats_lifetime_completed, totalCount)
+                    pluralStringResource(R.plurals.stats_lifetime_completed, totalCount, totalCount)
                 } else {
                     stringResource(R.string.stats_lifetime_empty)
                 },

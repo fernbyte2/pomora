@@ -141,12 +141,6 @@ internal object AboutData {
             website = "https://developer.android.com/jetpack/androidx/releases/lifecycle",
         ),
         LibraryInfo(
-            name = "Material 3",
-            version = "1.5.0-alpha22",
-            license = "Apache-2.0",
-            website = "https://developer.android.com/jetpack/androidx/releases/compose-material3",
-        ),
-        LibraryInfo(
             name = "LeakCanary",
             version = "2.14",
             license = "Apache-2.0",

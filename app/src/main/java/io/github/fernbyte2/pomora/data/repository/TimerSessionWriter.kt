@@ -7,12 +7,13 @@ import io.github.fernbyte2.pomora.logger.Logger
  * 把计时结果写入数据层的小封装：完成专注时记一条 COMPLETED 会话并累加任务番茄数；
  * 中途放弃时（超过阈值）记一条 CANCELLED 会话。
  *
- * 阶段 11 起休息也落库（phase = BREAK），统计页才能画出「专注 vs 休息」的对比。
+ * 休息阶段也落库（phase = BREAK），统计页才能画出「专注 vs 休息」的对比。
  * 休息不计入任务的番茄数 —— 那是专注的成就。
  */
 class TimerSessionWriter(
     private val taskRepository: TaskRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     suspend fun recordCompletedWork(
@@ -22,17 +23,21 @@ class TimerSessionWriter(
         completedAt: Long
     ) {
         val minutes = (durationMillis / 60_000L).toInt().coerceAtLeast(1)
-        val id = sessionRepository.recordCompleted(
-            taskId = taskId,
-            durationMinutes = minutes,
-            startTime = startedAt,
-            completedAt = completedAt,
-            phase = SessionPhase.WORK
-        )
-        if (taskId != null) {
-            taskRepository.incrementCompletedPomodoros(taskId)
+        runInTransaction {
+            // 防止关联任务在计时途中已被删除或被备份替换导致外键约束异常而丢弃整条会话。
+            val validTaskId = taskId?.takeIf { taskRepository.getById(it) != null }
+            val id = sessionRepository.recordCompleted(
+                taskId = validTaskId,
+                durationMinutes = minutes,
+                startTime = startedAt,
+                completedAt = completedAt,
+                phase = SessionPhase.WORK
+            )
+            if (validTaskId != null) {
+                taskRepository.incrementCompletedPomodoros(validTaskId)
+            }
+            Logger.d("DB", "写入完成记录 id=$id taskId=$validTaskId ${minutes}min")
         }
-        Logger.d("DB", "写入完成记录 id=$id taskId=$taskId ${minutes}min")
     }
 
     /**
@@ -65,13 +70,16 @@ class TimerSessionWriter(
     ) {
         if (elapsedMillis < MIN_ABANDON_MILLIS) return
         val minutes = (elapsedMillis / 60_000L).toInt().coerceAtLeast(1)
-        val id = sessionRepository.recordCancelled(
-            taskId = taskId,
-            durationMinutes = minutes,
-            startTime = startedAt,
-            phase = SessionPhase.WORK
-        )
-        Logger.d("DB", "写入放弃记录 id=$id taskId=$taskId ${minutes}min")
+        runInTransaction {
+            val validTaskId = taskId?.takeIf { taskRepository.getById(it) != null }
+            val id = sessionRepository.recordCancelled(
+                taskId = validTaskId,
+                durationMinutes = minutes,
+                startTime = startedAt,
+                phase = SessionPhase.WORK
+            )
+            Logger.d("DB", "写入放弃记录 id=$id taskId=$validTaskId ${minutes}min")
+        }
     }
 
     companion object {

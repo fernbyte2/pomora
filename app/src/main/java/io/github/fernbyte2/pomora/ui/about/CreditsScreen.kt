@@ -42,7 +42,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                         ArrowPreference(
                             title = credit.name,
                             summary = stringResource(credit.summaryRes),
-                            onClick = { uriHandler.openUri(credit.url) },
+                            onClick = { runCatching { uriHandler.openUri(credit.url) } },
                         )
                     }
                 }

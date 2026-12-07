@@ -75,11 +75,21 @@ fun BackupScreen(onBack: () -> Unit) {
             try {
                 BackupManager.export(context, uri).fold(
                     onSuccess = {
+                        val tasksText = resources.getQuantityString(
+                            R.plurals.backup_task_count,
+                            it.taskCount,
+                            it.taskCount,
+                        )
+                        val sessionsText = resources.getQuantityString(
+                            R.plurals.backup_session_count,
+                            it.sessionCount,
+                            it.sessionCount,
+                        )
                         toast(
                             resources.getString(
                                 R.string.backup_export_success,
-                                it.taskCount,
-                                it.sessionCount,
+                                tasksText,
+                                sessionsText,
                             )
                         )
                     },
@@ -101,11 +111,21 @@ fun BackupScreen(onBack: () -> Unit) {
             try {
                 BackupManager.import(context, uri).fold(
                     onSuccess = {
+                        val tasksText = resources.getQuantityString(
+                            R.plurals.backup_task_count,
+                            it.taskCount,
+                            it.taskCount,
+                        )
+                        val sessionsText = resources.getQuantityString(
+                            R.plurals.backup_session_count,
+                            it.sessionCount,
+                            it.sessionCount,
+                        )
                         toast(
                             resources.getString(
                                 R.string.backup_restore_success,
-                                it.taskCount,
-                                it.sessionCount,
+                                tasksText,
+                                sessionsText,
                             )
                         )
                     },

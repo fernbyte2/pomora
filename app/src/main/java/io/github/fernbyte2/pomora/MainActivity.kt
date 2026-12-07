@@ -1,7 +1,5 @@
 package io.github.fernbyte2.pomora
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -9,9 +7,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.theme.PomoraTheme
 import io.github.fernbyte2.pomora.util.ProvideAppLocale
@@ -28,16 +24,12 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var uiReady = false
 
-    private val requestNotificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* 结果不影响计时 */ }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        requestNotificationPermissionIfNeeded()
         // 配置变更（旋转、深色切换）时没有启动图可留，硬等就是用户白等的延迟。
         holdSplashUntilContentIsReady(splashIsShowing = savedInstanceState == null)
         val app = application as PomoraApplication
@@ -77,17 +69,6 @@ class MainActivity : ComponentActivity() {
         )
         // 逃生舱：即便 uiReady 一直没置上，也在上限之后放行。
         content.postDelayed({ uiReady = true }, SPLASH_HOLD_MAX_MS)
-    }
-
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
 
     /**

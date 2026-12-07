@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,11 +28,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.logger.LogEntry
 import io.github.fernbyte2.pomora.logger.LogLevel
 import io.github.fernbyte2.pomora.logger.LogViewer
+import io.github.fernbyte2.pomora.logger.Logger
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
@@ -37,48 +46,88 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 日志查看页（设置 → 日志）。级别过滤 + 搜索 + 清空 + 导出。 */
+/** 日志查看页（设置 → 日志）。级别过滤 + 搜索 + 清空 + 文件导出，全链路后台 IO。 */
 @Composable
 fun LogsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val colors = MiuixTheme.colorScheme
+    val scope = rememberCoroutineScope()
 
     var level by remember { mutableStateOf(LogLevel.ALL) }
     var query by remember { mutableStateOf("") }
-    var entries by remember { mutableStateOf(LogViewer.readAll(level, query)) }
+    var reloadTrigger by remember { mutableIntStateOf(0) }
+    var entries by remember { mutableStateOf<List<LogEntry>>(emptyList()) }
+    var exporting by remember { mutableStateOf(false) }
 
-    fun refresh() {
-        entries = LogViewer.readAll(level, query)
+    LaunchedEffect(level, query, reloadTrigger) {
+        if (query.isNotEmpty()) {
+            delay(150L)
+        }
+        entries = withContext(Dispatchers.IO) {
+            LogViewer.readAll(level, query)
+        }
     }
 
     PageScaffold(
         title = stringResource(R.string.logs_title),
         onBack = onBack,
         actions = {
-            TextButton(text = stringResource(R.string.logs_action_clear), onClick = {
-                LogViewer.clearAll()
-                refresh()
-            })
-            TextButton(text = stringResource(R.string.logs_action_export), onClick = {
-                val text = LogViewer.exportAll()
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, text)
-                }
-                context.startActivity(
-                    Intent.createChooser(intent, resources.getString(R.string.logs_export_chooser))
-                )
-            })
+            TextButton(
+                text = stringResource(R.string.logs_action_clear),
+                onClick = {
+                    scope.launch {
+                        LogViewer.clearAllAndWait()
+                        entries = emptyList()
+                        reloadTrigger++
+                    }
+                },
+            )
+            TextButton(
+                text = stringResource(R.string.logs_action_export),
+                enabled = !exporting,
+                onClick = {
+                    if (exporting) return@TextButton
+                    exporting = true
+                    scope.launch {
+                        try {
+                            val file = withContext(Dispatchers.IO) {
+                                LogViewer.exportToFile(context)
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                file,
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            runCatching {
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        intent,
+                                        resources.getString(R.string.logs_export_chooser),
+                                    )
+                                )
+                            }.onFailure {
+                                Logger.w("Logs", "打不开日志分享面板：${it.message}")
+                            }
+                        } catch (e: Exception) {
+                            Logger.e("Logs", "导出日志失败", e)
+                        } finally {
+                            exporting = false
+                        }
+                    }
+                },
+            )
         }
     ) {
         item(key = "search") {
             TextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                    refresh()
-                },
+                onValueChange = { query = it },
                 label = stringResource(R.string.logs_search_placeholder),
                 useLabelAsPlaceholder = true,
                 singleLine = true,
@@ -89,8 +138,7 @@ fun LogsScreen(onBack: () -> Unit) {
         }
 
         item(key = "levels") {
-            // 5 个级别等分整行宽度。原来是不等宽的 TextButton（自带 ButtonDefaults.MinWidth），
-            // 「全部 DEBUG INFO WARN ERROR」加起来超过屏宽，最后一个 ERROR 被挤成竖排。
+            // 5 个级别等分整行宽度。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -106,18 +154,13 @@ fun LogsScreen(onBack: () -> Unit) {
                     }
                     TextButton(
                         text = levelText,
-                        onClick = {
-                            level = lvl
-                            refresh()
-                        },
+                        onClick = { level = lvl },
                         modifier = Modifier.weight(1f),
                         colors = if (selected) {
                             ButtonDefaults.textButtonColorsPrimary()
                         } else {
                             ButtonDefaults.textButtonColors()
                         },
-                        // 宽度由 weight 决定，把这几个自带的最小尺寸压到 0，
-                        // 否则 miuix 的默认 MinWidth 又会把行撑爆。
                         minWidth = 0.dp,
                         minHeight = 40.dp,
                         cornerRadius = 12.dp,

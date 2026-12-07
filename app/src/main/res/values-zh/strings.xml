@@ -18,7 +18,9 @@
     <string name="duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
     <string name="duration_seconds_int">%1$d 秒</string>
     <string name="duration_seconds_decimal">%1$s 秒</string>
-    <string name="duration_pomodoros">%1$d 个番茄</string>
+    <plurals name="duration_pomodoros">
+        <item quantity="other">%1$d 个番茄</item>
+    </plurals>
 
     <!-- Timer Phases & Status -->
     <string name="phase_work">专注</string>
@@ -26,10 +28,14 @@
     <string name="phase_long_break">长休</string>
 
     <string name="timer_round_work">第 %1$d/%2$d 个番茄</string>
-    <string name="timer_round_break">已完成 %1$d 个番茄</string>
+    <plurals name="timer_round_break">
+        <item quantity="other">已完成 %1$d 个番茄</item>
+    </plurals>
     <string name="timer_no_task">未关联任务</string>
     <string name="timer_upcoming">接下来 %1$s · %2$s</string>
-    <string name="timer_round_timeline">本轮 %1$d 个番茄</string>
+    <plurals name="timer_round_timeline">
+        <item quantity="other">本轮 %1$d 个番茄</item>
+    </plurals>
     <string name="timer_action_reset">重置</string>
     <string name="timer_action_skip">跳过</string>
     <string name="timer_action_stop_alarm">停止闹钟</string>
@@ -81,7 +87,9 @@
     <string name="stats_trends">趋势</string>
     <string name="stats_lifetime_title">永久记录</string>
     <string name="stats_lifetime_total_focus">累计专注</string>
-    <string name="stats_lifetime_completed">共完成 %1$d 个番茄</string>
+    <plurals name="stats_lifetime_completed">
+        <item quantity="other">共完成 %1$d 个番茄</item>
+    </plurals>
     <string name="stats_lifetime_empty">还没有完成的番茄</string>
     <string name="stats_range_total">共 %1$s</string>
     <string name="stats_daily_average_focus">每日平均专注</string>
@@ -180,7 +188,8 @@
     <string name="timer_settings_daily_goal">每日专注目标</string>
     <string name="timer_settings_section_notifications">通知</string>
     <string name="timer_settings_notifications_title">计时通知</string>
-    <string name="timer_settings_notifications_summary">计时进行时在通知栏显示倒计时</string>
+    <string name="timer_settings_notifications_granted">已开启 · 计时期间在通知栏显示倒计时，点击打开系统通知设置</string>
+    <string name="timer_settings_notifications_denied">未开启 · 请在系统设置中允许通知以查看后台倒计时</string>
     <string name="timer_settings_simplified_progress_title">简化进度显示</string>
     <string name="timer_settings_simplified_progress_on">通知栏只显示当前阶段的进度</string>
     <string name="timer_settings_simplified_progress_off">通知栏显示整个工作时段（本轮所有专注与休息）的进度</string>
@@ -230,16 +239,23 @@
     <string name="backup_hint_3">恢复后无需重启应用，列表与统计会立即刷新。</string>
     <string name="backup_confirm_title">从备份恢复</string>
     <string name="backup_confirm_summary">恢复会覆盖当前全部任务与专注记录，且无法撤销。确定继续吗？</string>
-    <string name="backup_export_success">已导出 %1$d 个任务、%2$d 条记录</string>
+    <plurals name="backup_task_count">
+        <item quantity="other">%1$d 个任务</item>
+    </plurals>
+    <plurals name="backup_session_count">
+        <item quantity="other">%1$d 条记录</item>
+    </plurals>
+    <string name="backup_export_success">已导出 %1$s、%2$s</string>
     <string name="backup_export_failed">导出失败</string>
     <string name="backup_export_failed_reason">写入失败：%1$s</string>
-    <string name="backup_restore_success">已恢复 %1$d 个任务、%2$d 条记录</string>
+    <string name="backup_restore_success">已恢复 %1$s、%2$s</string>
     <string name="backup_restore_failed">恢复失败</string>
     <string name="backup_restore_failed_reason">恢复失败：%1$s</string>
     <string name="backup_error_open_output">无法打开所选位置</string>
     <string name="backup_error_open_input">文件不存在或无法读取</string>
     <string name="backup_error_invalid_format">备份文件格式不正确</string>
     <string name="backup_error_newer_version">备份文件版本过新，请升级应用后再试</string>
+    <string name="backup_error_file_too_large">备份文件过大，无法导入</string>
     <string name="backup_error_invalid_task_id">备份文件格式不正确（任务 ID 无效）</string>
     <string name="backup_error_duplicate_task_id">备份文件格式不正确（任务 ID 重复）</string>
     <string name="backup_error_invalid_session_id">备份文件格式不正确（记录 ID 无效）</string>

@@ -18,7 +18,10 @@
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="duration_seconds_int">%1$d s</string>
     <string name="duration_seconds_decimal">%1$s s</string>
-    <string name="duration_pomodoros">%1$d pomodoros</string>
+    <plurals name="duration_pomodoros">
+        <item quantity="one">%1$d pomodoro</item>
+        <item quantity="other">%1$d pomodoros</item>
+    </plurals>
 
     <!-- Timer Phases & Status -->
     <string name="phase_work">Focus</string>
@@ -26,10 +29,16 @@
     <string name="phase_long_break">Long Break</string>
 
     <string name="timer_round_work">Pomodoro %1$d/%2$d</string>
-    <string name="timer_round_break">%1$d completed</string>
+    <plurals name="timer_round_break">
+        <item quantity="one">%1$d completed</item>
+        <item quantity="other">%1$d completed</item>
+    </plurals>
     <string name="timer_no_task">No linked task</string>
     <string name="timer_upcoming">Up next: %1$s · %2$s</string>
-    <string name="timer_round_timeline">%1$d pomodoros per round</string>
+    <plurals name="timer_round_timeline">
+        <item quantity="one">%1$d pomodoro per round</item>
+        <item quantity="other">%1$d pomodoros per round</item>
+    </plurals>
     <string name="timer_action_reset">Reset</string>
     <string name="timer_action_skip">Skip</string>
     <string name="timer_action_stop_alarm">Stop Alarm</string>
@@ -81,7 +90,10 @@
     <string name="stats_trends">Trends</string>
     <string name="stats_lifetime_title">All Time</string>
     <string name="stats_lifetime_total_focus">Total focus</string>
-    <string name="stats_lifetime_completed">%1$d pomodoros completed</string>
+    <plurals name="stats_lifetime_completed">
+        <item quantity="one">%1$d pomodoro completed</item>
+        <item quantity="other">%1$d pomodoros completed</item>
+    </plurals>
     <string name="stats_lifetime_empty">No completed pomodoros yet</string>
     <string name="stats_range_total">Total %1$s</string>
     <string name="stats_daily_average_focus">Daily average</string>
@@ -180,7 +192,8 @@
     <string name="timer_settings_daily_goal">Daily Focus Goal</string>
     <string name="timer_settings_section_notifications">Notifications</string>
     <string name="timer_settings_notifications_title">Timer Notification</string>
-    <string name="timer_settings_notifications_summary">Show countdown in the notification bar while running</string>
+    <string name="timer_settings_notifications_granted">Enabled · Shows countdown while running; tap to open system settings</string>
+    <string name="timer_settings_notifications_denied">Disabled · Allow notifications in system settings to see background countdown</string>
     <string name="timer_settings_simplified_progress_title">Simplified Progress</string>
     <string name="timer_settings_simplified_progress_on">Show progress for the current session only</string>
     <string name="timer_settings_simplified_progress_off">Show progress across the entire round (all focus and break sessions)</string>
@@ -230,16 +243,25 @@
     <string name="backup_hint_3">No restart required — tasks and stats refresh immediately after restore.</string>
     <string name="backup_confirm_title">Restore from Backup</string>
     <string name="backup_confirm_summary">This will overwrite all current tasks and focus history and cannot be undone. Continue?</string>
-    <string name="backup_export_success">Exported %1$d tasks and %2$d sessions</string>
+    <plurals name="backup_task_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="backup_session_count">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <string name="backup_export_success">Exported %1$s and %2$s</string>
     <string name="backup_export_failed">Export failed</string>
     <string name="backup_export_failed_reason">Write failed: %1$s</string>
-    <string name="backup_restore_success">Restored %1$d tasks and %2$d sessions</string>
+    <string name="backup_restore_success">Restored %1$s and %2$s</string>
     <string name="backup_restore_failed">Restore failed</string>
     <string name="backup_restore_failed_reason">Restore failed: %1$s</string>
     <string name="backup_error_open_output">Unable to open selected location</string>
     <string name="backup_error_open_input">File does not exist or cannot be read</string>
     <string name="backup_error_invalid_format">Invalid backup file format</string>
     <string name="backup_error_newer_version">Backup file version is newer; please update the app and try again</string>
+    <string name="backup_error_file_too_large">Backup file is too large</string>
     <string name="backup_error_invalid_task_id">Invalid backup file (invalid task ID)</string>
     <string name="backup_error_duplicate_task_id">Invalid backup file (duplicate task ID)</string>
     <string name="backup_error_invalid_session_id">Invalid backup file (invalid session ID)</string>

@@ -8,11 +8,14 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// 读取签名配置（keystore.properties 不入库；本次为本地自签发布用）
+// 读取签名配置（keystore.properties 不入库；正式发布必须存在，避免静默回退 debug 签名）
 val keystoreProperties = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+val hasReleaseKeystore = keystoreProperties.isNotEmpty()
+val allowDebugSigningForRelease =
+    providers.gradleProperty("allowDebugSigningForRelease").orNull == "true"
 
 android {
     namespace = "io.github.fernbyte2.pomora"
@@ -91,12 +94,28 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.outputs.forEach { output ->
-                output.versionCode?.set(2)
-                output.versionName?.set("1.0.1")
+                output.versionCode?.set(3)
+                output.versionName?.set("1.0.2")
             }
         }
     }
 }
+
+// 缺少 keystore.properties 时阻止静默产出 debug 签名的 release 包；本地验证可显式传
+// -PallowDebugSigningForRelease=true 放行。
+tasks.matching { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease") }
+    .configureEach {
+        val hasKeystore = hasReleaseKeystore
+        val allowDebug = allowDebugSigningForRelease
+        doFirst {
+            if (!hasKeystore && !allowDebug) {
+                throw GradleException(
+                    "Missing keystore.properties for release build. " +
+                        "Provide keystore.properties or pass -PallowDebugSigningForRelease=true for local verification."
+                )
+            }
+        }
+    }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -120,7 +139,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.animation:animation")
-    implementation("androidx.compose.material3:material3")
 
     // Core & lifecycle
     implementation("androidx.core:core-ktx:1.16.0")
@@ -128,11 +146,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
-    implementation("androidx.lifecycle:lifecycle-service:2.9.0")
     implementation("androidx.activity:activity-compose:1.13.0")
-
-    // Navigation
-    implementation("androidx.navigation:navigation-compose:2.9.0")
 
     // Room
     implementation("androidx.room:room-runtime:2.7.1")

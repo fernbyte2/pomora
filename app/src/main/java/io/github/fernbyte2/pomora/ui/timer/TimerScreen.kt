@@ -1,5 +1,10 @@
 package io.github.fernbyte2.pomora.ui.timer
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +26,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +38,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,7 +81,34 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
     val autoStartNext by viewModel.autoStartNext.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val resources = LocalResources.current
+    var requestedNotificationOnce by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* 权限结果不影响核心计时 */ }
+
+    val onPrimaryAction: () -> Unit = {
+        if (state.alarmRinging) {
+            viewModel.dismissAlarm()
+        } else {
+            if (state.status == TimerStatus.IDLE &&
+                !requestedNotificationOnce &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    requestedNotificationOnce = true
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            viewModel.onPrimaryAction()
+        }
+    }
 
     val onReset: () -> Unit = {
         if (viewModel.reset()) {
@@ -83,6 +121,8 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
                 )
                 if (result == SnackbarResult.ActionPerformed) {
                     viewModel.undoReset()
+                } else {
+                    viewModel.commitResetAbandon()
                 }
             }
         }
@@ -93,12 +133,14 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
             TimerScreenWide(
                 state = state,
                 viewModel = viewModel,
+                onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
             )
         } else {
             TimerScreenPortrait(
                 state = state,
                 viewModel = viewModel,
+                onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
             )
         }
@@ -128,6 +170,7 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
 private fun TimerScreenPortrait(
     state: TimerUiState,
     viewModel: TimerViewModel,
+    onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
 ) {
     Box(
@@ -175,6 +218,7 @@ private fun TimerScreenPortrait(
             TimerActions(
                 state = state,
                 viewModel = viewModel,
+                onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -188,6 +232,7 @@ private fun TimerScreenPortrait(
 private fun TimerScreenWide(
     state: TimerUiState,
     viewModel: TimerViewModel,
+    onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -246,6 +291,7 @@ private fun TimerScreenWide(
                 TimerActions(
                     state = state,
                     viewModel = viewModel,
+                    onPrimaryAction = onPrimaryAction,
                     onReset = onReset,
                     modifier = Modifier.widthIn(max = ACTION_MAX_WIDTH),
                 )
@@ -321,7 +367,11 @@ private fun RoundTimeline(state: TimerUiState, modifier: Modifier = Modifier) {
 
     Column(modifier = modifier) {
         Text(
-            text = stringResource(R.string.timer_round_timeline, state.longBreakInterval),
+            text = pluralStringResource(
+                R.plurals.timer_round_timeline,
+                state.longBreakInterval,
+                state.longBreakInterval,
+            ),
             style = MiuixTheme.textStyles.footnote2,
             color = colors.onSurfaceVariantSummary,
         )
@@ -356,6 +406,7 @@ private fun RoundTimeline(state: TimerUiState, modifier: Modifier = Modifier) {
 private fun TimerActions(
     state: TimerUiState,
     viewModel: TimerViewModel,
+    onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -372,9 +423,7 @@ private fun TimerActions(
             modifier = Modifier.weight(1f),
         )
         Button(
-            onClick = {
-                if (state.alarmRinging) viewModel.dismissAlarm() else viewModel.onPrimaryAction()
-            },
+            onClick = onPrimaryAction,
             colors = ButtonDefaults.buttonColorsPrimary(),
             cornerRadius = HmcStyleTokens.CardCornerRadius,
             modifier = Modifier.weight(1.4f),

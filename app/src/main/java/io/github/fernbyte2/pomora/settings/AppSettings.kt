@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-/** 应用设置持久化：主题模式 + 计时配置 + 通知开关 + 每日目标 + 开发者选项。 */
+/** 应用设置持久化：主题模式 + 计时配置 + 每日目标 + 响铃与勿扰 + 开发者选项。 */
 class AppSettings(private val context: Context) {
 
     private val themeModeKey = stringPreferencesKey("theme_mode")
@@ -24,7 +24,6 @@ class AppSettings(private val context: Context) {
     private val shortBreakMinutesKey = intPreferencesKey("short_break_minutes")
     private val longBreakMinutesKey = intPreferencesKey("long_break_minutes")
     private val longBreakIntervalKey = intPreferencesKey("long_break_interval")
-    private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
     private val developerModeKey = booleanPreferencesKey("developer_mode")
     private val loggingEnabledKey = booleanPreferencesKey("logging_enabled")
     private val dailyGoalMinutesKey = intPreferencesKey("daily_goal_minutes")
@@ -64,7 +63,6 @@ class AppSettings(private val context: Context) {
         AppSettingsSnapshot(
             themeMode = parseThemeMode(prefs[themeModeKey]),
             timerConfig = parseTimerConfig(prefs),
-            notificationsEnabled = prefs[notificationsEnabledKey] ?: true,
             developerMode = prefs[developerModeKey] ?: false,
             loggingEnabled = prefs[loggingEnabledKey] ?: true,
             dailyGoalMinutes = parseDailyGoal(prefs[dailyGoalMinutesKey]),
@@ -111,10 +109,6 @@ class AppSettings(private val context: Context) {
         return if (value == VIBRATION_AMPLITUDE_SYSTEM) value else value.coerceIn(2, 255)
     }
 
-    val notificationsEnabled: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
-        prefs[notificationsEnabledKey] ?: true
-    }
-
     /** 开发者模式开关。 */
     val developerMode: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
         prefs[developerModeKey] ?: false
@@ -146,10 +140,6 @@ class AppSettings(private val context: Context) {
             it[longBreakMinutesKey] = (config.longBreakMillis / 60_000L).toInt()
             it[longBreakIntervalKey] = config.longBreakInterval
         }
-    }
-
-    suspend fun setNotificationsEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notificationsEnabledKey] = enabled }
     }
 
     suspend fun setDeveloperMode(enabled: Boolean) {
@@ -379,7 +369,6 @@ enum class AppLanguage(val tag: String, val nativeLabel: String?) {
 data class AppSettingsSnapshot(
     val themeMode: ThemeMode,
     val timerConfig: TimerConfig,
-    val notificationsEnabled: Boolean,
     val developerMode: Boolean,
     val loggingEnabled: Boolean,
     val dailyGoalMinutes: Int,

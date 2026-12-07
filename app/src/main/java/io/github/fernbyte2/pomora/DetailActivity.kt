@@ -1,7 +1,6 @@
 package io.github.fernbyte2.pomora
 
 import android.content.res.Configuration
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.theme.PomoraTheme
 import io.github.fernbyte2.pomora.theme.ThemeMode
@@ -67,7 +67,7 @@ class DetailActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         window.setBackgroundDrawable(
-            ColorDrawable(if (resolveDark()) BACKGROUND_DARK else BACKGROUND_LIGHT)
+            (if (resolveDark()) BACKGROUND_DARK else BACKGROUND_LIGHT).toDrawable()
         )
 
         setContent {

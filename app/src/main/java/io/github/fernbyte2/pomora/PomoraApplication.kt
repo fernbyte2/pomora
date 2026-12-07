@@ -2,7 +2,9 @@ package io.github.fernbyte2.pomora
 
 import android.app.Application
 import androidx.room.InvalidationTracker
+import androidx.room.withTransaction
 import io.github.fernbyte2.pomora.data.db.AppDatabase
+import io.github.fernbyte2.pomora.data.model.Task
 import io.github.fernbyte2.pomora.data.repository.SessionRepository
 import io.github.fernbyte2.pomora.data.repository.StatsOverview
 import io.github.fernbyte2.pomora.data.repository.TaskRepository
@@ -35,11 +37,33 @@ class PomoraApplication : Application() {
     val sessionRepository: SessionRepository by lazy { SessionRepository(database.sessionDao()) }
 
     val timerSessionWriter: TimerSessionWriter by lazy {
-        TimerSessionWriter(taskRepository, sessionRepository)
+        TimerSessionWriter(
+            taskRepository = taskRepository,
+            sessionRepository = sessionRepository,
+            runInTransaction = { block -> database.withTransaction { block() } },
+        )
     }
 
+    @Volatile
+    private var timerControllerInitialized = false
+
     /** 应用级计时控制器（页面销毁不丢计时）。 */
-    val timerController: TimerController by lazy { TimerController(this) }
+    val timerController: TimerController by lazy {
+        timerControllerInitialized = true
+        TimerController(this)
+    }
+
+    internal fun onTimerServiceDestroyed() {
+        if (timerControllerInitialized) {
+            timerController.onServiceDestroyed()
+        }
+    }
+
+    internal fun syncTimerTaskAfterRestore(restoredTasks: List<Task>) {
+        if (timerControllerInitialized) {
+            timerController.syncBoundTaskAfterRestore(restoredTasks)
+        }
+    }
 
     private val _timerConfig = MutableStateFlow(TimerConfig())
 
@@ -80,9 +104,6 @@ class PomoraApplication : Application() {
 
     private val _themeMode = MutableStateFlow(ThemeMode.System)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
-
-    private val _notificationsEnabled = MutableStateFlow(true)
-    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
 
     private val _developerMode = MutableStateFlow(false)
     val developerMode: StateFlow<Boolean> = _developerMode.asStateFlow()
@@ -195,11 +216,6 @@ class PomoraApplication : Application() {
         appScope.launch { settings.setTimerConfig(config) }
     }
 
-    fun setNotificationsEnabled(enabled: Boolean) {
-        _notificationsEnabled.value = enabled
-        appScope.launch { settings.setNotificationsEnabled(enabled) }
-    }
-
     fun setDeveloperMode(enabled: Boolean) {
         _developerMode.value = enabled
         appScope.launch { settings.setDeveloperMode(enabled) }
@@ -241,7 +257,9 @@ class PomoraApplication : Application() {
         _language.value = language
         appScope.launch { settings.setLanguage(language) }
         // 若计时通知正在显示，立即按新语言刷新通知文案。
-        timerController.refreshNotificationLanguage()
+        if (timerControllerInitialized) {
+            timerController.refreshNotificationLanguage()
+        }
     }
 
     fun setAutoStartNext(enabled: Boolean) {
@@ -257,6 +275,9 @@ class PomoraApplication : Application() {
     fun setDndEnabled(enabled: Boolean) {
         _dndEnabled.value = enabled
         appScope.launch { settings.setDndEnabled(enabled) }
+        if (timerControllerInitialized) {
+            timerController.syncDnd()
+        }
     }
 
     fun setSimplifiedProgress(enabled: Boolean) {
@@ -294,7 +315,6 @@ class PomoraApplication : Application() {
                 persistedTimerConfig = s.timerConfig
                 // 快速计时开着时不覆盖内存里的 DebugFast，否则调试开关会被这里的重发冲掉。
                 if (!_fastTimerEnabled.value) _timerConfig.value = s.timerConfig
-                _notificationsEnabled.value = s.notificationsEnabled
                 _developerMode.value = s.developerMode
                 _loggingEnabled.value = s.loggingEnabled
                 FileLogger.enabled = s.loggingEnabled

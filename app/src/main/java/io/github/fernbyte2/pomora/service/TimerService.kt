@@ -25,16 +25,19 @@ import io.github.fernbyte2.pomora.util.appLocalizedContext
 /**
  * 计时前台服务：只负责把当前计时状态渲染成常驻通知，真正的计时逻辑在 TimerController。
  *
- * 通过 [start] / [update] / [stop] 三个静态入口驱动，避免与 Controller 双向绑定。
+ * 通过 [start] / [update] / [stop] 三个静态入口驱动，避免与 Controller 双向绑定：
+ * - [start] 启动前台服务并挂上常驻通知；
+ * - [update] 直接通过 [NotificationManagerCompat.notify] 刷新已有通知，避免后台反复 `startService()`
+ *   在 Android 12+ 触发 `BackgroundServiceStartNotAllowedException`；
+ * - [stop] 停止服务并移除常驻通知。
  *
- * 阶段 14 起多了一个「停止闹钟」动作：阶段走完后闹钟会一直响到用户按停为止，
- * 如果用户此刻不在 App 里（甚至锁屏），通知栏上的这个按钮就是唯一能按到的入口。
+ * 阶段走完后闹钟会一直响到用户按停为止，通知栏上挂「停止闹钟」按钮，锁屏时也能一键按停。
  */
 class TimerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createChannel()
+        createChannel(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -43,16 +46,17 @@ class TimerService : Service() {
                 ServiceCompat.startForeground(
                     this,
                     NOTIFICATION_ID,
-                    buildNotification(readState(intent)),
+                    buildNotification(this, readState(intent)),
                     foregroundServiceType()
                 )
+                isForegroundRunning = true
                 Logger.i("Service", "前台服务启动")
             }
 
             ACTION_UPDATE -> {
-                val notification = buildNotification(readState(intent))
-                if (canPostNotifications()) {
-                    postUpdate(notification)
+                val notification = buildNotification(this, readState(intent))
+                if (canPostNotifications(this)) {
+                    postUpdate(this, notification)
                 }
             }
 
@@ -64,6 +68,7 @@ class TimerService : Service() {
             }
 
             ACTION_STOP -> {
+                isForegroundRunning = false
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 Logger.i("Service", "前台服务停止")
                 stopSelf()
@@ -75,80 +80,10 @@ class TimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isForegroundRunning = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        (application as? PomoraApplication)?.onTimerServiceDestroyed()
         super.onDestroy()
-    }
-
-    private fun createChannel() {
-        val res = appLocalizedContext().resources
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            res.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = res.getString(R.string.notification_channel_desc)
-            setShowBadge(false)
-            enableVibration(false)
-            setSound(null, null)
-        }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    }
-
-    private fun buildNotification(state: TimerNotificationState): Notification {
-        val contentIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification_timer)
-            .setContentTitle(state.title)
-            .setContentText(state.text)
-            .setContentIntent(contentIntent)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setShowWhen(false)
-            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (state.alarmRinging) {
-            val res = appLocalizedContext().resources
-            // 闹钟响着时不再画进度条 —— 进度已经走完，画一条满格只是噪音；
-            // 改成一个明确的「停止闹钟」按钮更有用。
-            builder.addAction(
-                0,
-                res.getString(R.string.notification_action_stop_alarm),
-                PendingIntent.getService(
-                    this,
-                    REQUEST_STOP_ALARM,
-                    Intent(this, TimerService::class.java).setAction(ACTION_STOP_ALARM),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
-        } else {
-            builder.setProgress(100, state.progressPercent, false)
-        }
-
-        return builder.build()
-    }
-
-    private fun canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(
-                this,
-                android.Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-
-    /** 调用方已用 [canPostNotifications] 做过运行时检查，这里只是消除 lint 的静态误报。 */
-    @SuppressLint("MissingPermission")
-    private fun postUpdate(notification: Notification) {
-        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
     }
 
     private fun foregroundServiceType(): Int =
@@ -180,19 +115,104 @@ class TimerService : Service() {
         private const val EXTRA_PROGRESS = "extra_progress"
         private const val EXTRA_ALARM = "extra_alarm"
 
-        fun start(context: Context, state: TimerNotificationState) {
+        @Volatile
+        var isForegroundRunning: Boolean = false
+            private set
+
+        fun start(context: Context, state: TimerNotificationState): Boolean = runCatching {
             ContextCompat.startForegroundService(
                 context,
                 buildIntent(context, ACTION_START, state)
             )
-        }
+            true
+        }.onFailure {
+            Logger.w("Service", "启动前台服务失败：${it.message}")
+        }.getOrDefault(false)
 
         fun update(context: Context, state: TimerNotificationState) {
-            context.startService(buildIntent(context, ACTION_UPDATE, state))
+            if (!isForegroundRunning) return
+            if (!canPostNotifications(context)) return
+            createChannel(context)
+            postUpdate(context, buildNotification(context, state))
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, TimerService::class.java))
+            isForegroundRunning = false
+            runCatching {
+                context.stopService(Intent(context, TimerService::class.java))
+            }
+        }
+
+        private fun createChannel(context: Context) {
+            val res = context.appLocalizedContext().resources
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                res.getString(R.string.notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = res.getString(R.string.notification_channel_desc)
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            context.getSystemService(NotificationManager::class.java)
+                ?.createNotificationChannel(channel)
+        }
+
+        private fun buildNotification(context: Context, state: TimerNotificationState): Notification {
+            val contentIntent = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification_timer)
+                .setContentTitle(state.title)
+                .setContentText(state.text)
+                .setContentIntent(contentIntent)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+
+            if (state.alarmRinging) {
+                val res = context.appLocalizedContext().resources
+                // 闹钟响着时不再画进度条，改成明确的「停止闹钟」按钮。
+                builder.addAction(
+                    0,
+                    res.getString(R.string.notification_action_stop_alarm),
+                    PendingIntent.getService(
+                        context,
+                        REQUEST_STOP_ALARM,
+                        Intent(context, TimerService::class.java).setAction(ACTION_STOP_ALARM),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+            } else {
+                builder.setProgress(100, state.progressPercent, false)
+            }
+
+            return builder.build()
+        }
+
+        private fun canPostNotifications(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+
+        /** 调用方已用 [canPostNotifications] 做过运行时检查，这里只是消除 lint 的静态误报。 */
+        @SuppressLint("MissingPermission")
+        private fun postUpdate(context: Context, notification: Notification) {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         }
 
         private fun buildIntent(
