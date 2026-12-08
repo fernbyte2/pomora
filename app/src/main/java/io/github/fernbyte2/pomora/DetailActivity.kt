@@ -18,6 +18,7 @@ import io.github.fernbyte2.pomora.theme.PomoraTheme
 import io.github.fernbyte2.pomora.theme.ThemeMode
 import io.github.fernbyte2.pomora.ui.about.AboutScreen
 import io.github.fernbyte2.pomora.ui.about.CreditsScreen
+import io.github.fernbyte2.pomora.ui.about.DonateScreen
 import io.github.fernbyte2.pomora.ui.about.LicenseDocument
 import io.github.fernbyte2.pomora.ui.about.LicenseScreen
 import io.github.fernbyte2.pomora.ui.about.LicenseTextScreen
@@ -97,6 +98,7 @@ class DetailActivity : ComponentActivity() {
                                 DetailDestination.StatsDetail -> StatsDetailScreen(range, onBack)
                                 DetailDestination.License -> LicenseScreen(onBack)
                                 DetailDestination.Credits -> CreditsScreen(onBack)
+                                DetailDestination.Donate -> DonateScreen(onBack)
                                 DetailDestination.LicenseText ->
                                     LicenseTextScreen(licenseDocument, onBack)
                             }

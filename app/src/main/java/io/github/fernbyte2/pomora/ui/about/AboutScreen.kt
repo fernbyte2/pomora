@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fernbyte2.pomora.AppLinks
 import io.github.fernbyte2.pomora.BuildConfig
 import io.github.fernbyte2.pomora.DetailDestination
 import io.github.fernbyte2.pomora.R
@@ -71,7 +72,6 @@ import io.github.fernbyte2.pomora.ui.util.centerPageWidth
 import io.github.fernbyte2.pomora.ui.util.nextCard
 import io.github.fernbyte2.pomora.ui.util.pageScrollModifiers
 import io.github.fernbyte2.pomora.ui.util.rememberBlurBackdrop
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -258,13 +258,23 @@ fun AboutScreen(
                                 backdrop = cardBlurBackdrop,
                                 blurColors = cardBlurColors,
                             ) {
-                                BasicComponent(
-                                    title = stringResource(R.string.about_version_title),
-                                    summary = "$versionText (${BuildConfig.VERSION_CODE})",
+                                // 版本号在页头（悬浮标题与顶部副标题）已经显示过，这里不再重复：
+                                // 第一行改为「获取更新」直达 GitHub Releases，第二行把原先只读的
+                                // 包名换成「捐赠支持」，第三行新增「反馈与建议」直达 Issues。
+                                ArrowPreference(
+                                    title = stringResource(R.string.about_update_title),
+                                    summary = stringResource(R.string.about_update_summary),
+                                    onClick = { runCatching { uriHandler.openUri(AppLinks.RELEASES) } },
                                 )
-                                BasicComponent(
-                                    title = stringResource(R.string.about_package_title),
-                                    summary = BuildConfig.APPLICATION_ID,
+                                ArrowPreference(
+                                    title = stringResource(R.string.about_donate_title),
+                                    summary = stringResource(R.string.about_donate_summary),
+                                    onClick = { context.openDetail(DetailDestination.Donate) },
+                                )
+                                ArrowPreference(
+                                    title = stringResource(R.string.about_feedback_title),
+                                    summary = stringResource(R.string.about_feedback_summary),
+                                    onClick = { runCatching { uriHandler.openUri(AppLinks.ISSUES) } },
                                 )
                             }
                         }

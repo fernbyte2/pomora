@@ -94,8 +94,8 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.outputs.forEach { output ->
-                output.versionCode?.set(3)
-                output.versionName?.set("1.0.2")
+                output.versionCode?.set(4)
+                output.versionName?.set("1.0.3")
             }
         }
     }

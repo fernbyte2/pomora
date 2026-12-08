@@ -28,7 +28,10 @@ enum class DetailDestination(val key: String) {
      */
     License("license"),
     Credits("credits"),
-    LicenseText("licenseText");
+    LicenseText("licenseText"),
+
+    /** 捐赠支持页（关于页第二行进入），二维码放在独立页而不是塞进关于页列表。 */
+    Donate("donate");
 
     companion object {
         fun fromKey(key: String?): DetailDestination? = entries.firstOrNull { it.key == key }

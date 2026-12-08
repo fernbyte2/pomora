@@ -264,14 +264,30 @@
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">关于</string>
-    <string name="about_version_title">版本</string>
-    <string name="about_package_title">包名</string>
+    <string name="about_update_title">获取更新</string>
+    <string name="about_update_summary">打开 GitHub Releases 页面下载最新版本</string>
+    <string name="about_donate_title">捐赠支持</string>
+    <string name="about_donate_summary">Pomora 完全免费开源，请作者喝杯咖啡</string>
+    <string name="about_feedback_title">反馈与建议</string>
+    <string name="about_feedback_summary">在 GitHub Issues 反馈问题或提出新功能</string>
     <string name="about_credits_title">致谢</string>
     <string name="about_credits_summary">HyperNavBar、MIUIX、AndroidLiquidGlass、HyperMusicCover、HyperModifier、Tomato 等项目的取用清单</string>
     <string name="about_license_summary">本应用以 AGPL-3.0 发布 · 点击查看全文</string>
     <string name="about_third_party_licenses_title">第三方许可证</string>
     <string name="about_third_party_licenses_summary">查看所用开源组件的版本与许可证</string>
     <string name="about_debug_only">%1$s（仅 debug）</string>
+
+    <!-- Donate -->
+    <string name="donate_title">捐赠支持</string>
+    <string name="donate_thanks_title">感谢你的支持</string>
+    <string name="donate_thanks_summary">Pomora 一直免费且开源，没有广告也不收集任何数据。如果它帮你多专注了几轮，随意打赏一点就够了，多少都是鼓励。</string>
+    <string name="donate_wechat">微信</string>
+    <string name="donate_alipay">支付宝</string>
+    <string name="donate_scan_hint">用另一台手机扫码，或保存到相册后在支付 App 里从相册识别</string>
+    <string name="donate_xiaoai_tip">提示：也可以用超级小爱的识屏功能直接付款</string>
+    <string name="donate_save">保存到相册</string>
+    <string name="donate_saved">已保存到相册</string>
+    <string name="donate_save_failed">保存失败</string>
 
     <string name="credits_title">致谢</string>
     <string name="credits_intro">Pomora 的界面、效果与计时模型有相当一部分来自下面这些项目。每一条都写明了取用的部分，点击可打开上游仓库核对。</string>

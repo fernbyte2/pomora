@@ -270,14 +270,30 @@
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">About</string>
-    <string name="about_version_title">Version</string>
-    <string name="about_package_title">Package Name</string>
+    <string name="about_update_title">Get Updates</string>
+    <string name="about_update_summary">Open the GitHub Releases page to download the latest version</string>
+    <string name="about_donate_title">Donate</string>
+    <string name="about_donate_summary">Pomora is free and open source — buy the author a coffee</string>
+    <string name="about_feedback_title">Feedback &amp; Suggestions</string>
+    <string name="about_feedback_summary">Report a bug or request a feature on GitHub Issues</string>
     <string name="about_credits_title">Credits</string>
     <string name="about_credits_summary">Attribution list for HyperNavBar, MIUIX, AndroidLiquidGlass, HyperMusicCover, HyperModifier, Tomato, and more</string>
     <string name="about_license_summary">Released under AGPL-3.0 · Tap to view full text</string>
     <string name="about_third_party_licenses_title">Third-Party Licenses</string>
     <string name="about_third_party_licenses_summary">View versions and licenses of open-source components</string>
     <string name="about_debug_only">%1$s (debug only)</string>
+
+    <!-- Donate -->
+    <string name="donate_title">Donate</string>
+    <string name="donate_thanks_title">Thank You for Your Support</string>
+    <string name="donate_thanks_summary">Pomora is free and open source, with no ads and no tracking. If it helped you get through a few more focused sessions, a small tip is all it takes — any amount is encouragement.</string>
+    <string name="donate_wechat">WeChat</string>
+    <string name="donate_alipay">Alipay</string>
+    <string name="donate_scan_hint">Scan with another phone, or save the code to your gallery and pick it from the payment app</string>
+    <string name="donate_xiaoai_tip">Tip: you can also use screen recognition in Xiao AI to pay directly</string>
+    <string name="donate_save">Save to Gallery</string>
+    <string name="donate_saved">Saved to Gallery</string>
+    <string name="donate_save_failed">Failed to save</string>
 
     <string name="credits_title">Credits</string>
     <string name="credits_intro">Significant parts of Pomora\'s UI, visual effects, and timer model come from the projects below. Each entry lists what was used; tap to open its upstream repository.</string>
