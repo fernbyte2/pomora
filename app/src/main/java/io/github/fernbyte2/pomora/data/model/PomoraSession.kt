@@ -26,7 +26,15 @@ import kotlinx.serialization.Serializable
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("task_id")]
+    indices = [
+        Index("task_id"),
+        // 幂等键：同一个阶段实例（phaseInstanceId）最多落一条记录，同时让
+        // COMPLETED 与 CANCELLED 天然互斥。历史记录为 null，而 SQLite 的唯一索引
+        // 允许多个 NULL 并存，所以老数据不会被卡住。
+        Index(value = ["completion_key"], unique = true),
+        // 统计页按「状态 + 时间区间」聚合最频繁，走这个联合索引就不必回表扫描。
+        Index(value = ["status", "start_time"]),
+    ]
 )
 @Serializable
 data class PomoraSession(
@@ -43,5 +51,13 @@ data class PomoraSession(
     @ColumnInfo(name = "completed_at")
     val completedAt: Long? = null,
     @ColumnInfo(name = "phase", defaultValue = "WORK")
-    val phase: SessionPhase = SessionPhase.WORK
+    val phase: SessionPhase = SessionPhase.WORK,
+    /**
+     * 幂等去重键，取值是产生这条记录的阶段实例 ID（`ActiveTimerSnapshot.phaseInstanceId`）。
+     *
+     * 默认 null 是有意的：v1 的历史记录与旧备份文件都没有这个字段，
+     * 导入时必须能无损落回数据库。
+     */
+    @ColumnInfo(name = "completion_key")
+    val completionKey: String? = null
 )

@@ -193,6 +193,9 @@
     <string name="timer_settings_simplified_progress_title">简化进度显示</string>
     <string name="timer_settings_simplified_progress_on">通知栏只显示当前阶段的进度</string>
     <string name="timer_settings_simplified_progress_off">通知栏显示整个工作时段（本轮所有专注与休息）的进度</string>
+    <string name="timer_settings_exact_alarm_title">精确提醒</string>
+    <string name="timer_settings_exact_alarm_granted">已授权 · 深度休眠下也能准点提醒</string>
+    <string name="timer_settings_exact_alarm_denied">未授权 · 深度休眠时提醒可能迟到几分钟，点击前往授权</string>
     <string name="timer_settings_section_dnd">勿扰</string>
     <string name="timer_settings_dnd_title">专注时开启勿扰</string>
     <string name="timer_settings_dnd_summary_granted">专注计时期间自动把手机切到「仅优先」，休息或暂停时恢复</string>
@@ -261,6 +264,7 @@
     <string name="backup_error_invalid_session_id">备份文件格式不正确（记录 ID 无效）</string>
     <string name="backup_error_duplicate_session_id">备份文件格式不正确（记录 ID 重复）</string>
     <string name="backup_error_missing_task_ref">备份文件格式不正确（记录引用了不存在的任务）</string>
+    <string name="backup_error_duplicate_completion_key">备份文件格式不正确（记录的幂等键重复）</string>
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">关于</string>

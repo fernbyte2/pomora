@@ -9,7 +9,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(r"D:\Work\pomodoro\app\src\main\res")
+# Anchored to this script's own location (tools/ -> repo root -> app/src/main/res)
+# so the repository can be moved to another drive or folder without breaking.
+ROOT = Path(__file__).resolve().parents[1] / "app" / "src" / "main" / "res"
 
 RED = (229, 72, 77, 255)
 PINK = (255, 184, 180, 255)

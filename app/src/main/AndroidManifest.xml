@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 勿扰模式：setInterruptionFilter 需要通知策略访问权限，用户必须在系统设置里手动授予。 -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- 可选增强：到点唤醒要能穿透 Doze。Android 14+ 未授权时自动降级 setAndAllowWhileIdle，
+         绝不强制索权（Google Play 只允许闹钟/日历类应用申请 USE_EXACT_ALARM，本项目不用它）。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 设备重启后重排未到期的到点闹钟、或为关机期间走完的阶段补记一次结算。
+         注意：这里只重排闹钟 / 写库 / 发普通通知，绝不启动前台服务（targetSdk 35+ 会崩）。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".PomoraApplication"
@@ -61,5 +67,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- 到点唤醒：只把「时间到了」转交给 TimerController，不做任何结算判断。 -->
+        <receiver
+            android:name=".service.TimerAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- 开机恢复：重排闹钟 / 补记超期阶段 / 还回勿扰。绝不在此启动前台服务。 -->
+        <receiver
+            android:name=".service.BootCompletedReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

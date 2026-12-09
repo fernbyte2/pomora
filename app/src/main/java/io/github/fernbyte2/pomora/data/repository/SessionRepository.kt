@@ -236,36 +236,52 @@ class SessionRepository(private val sessionDao: SessionDao) {
         return result.toList()
     }
 
+    /**
+     * 写入一条完成的会话，返回新记录 id。
+     *
+     * 传了 [completionKey] 时走「命中唯一索引即忽略」，重复调用返回 `-1L`，
+     * 调用方据此判断是否还要累加任务番茄数。
+     */
     suspend fun recordCompleted(
         taskId: Long?,
         durationMinutes: Int,
         startTime: Long,
         completedAt: Long = startTime + durationMinutes * 60_000L,
-        phase: SessionPhase = SessionPhase.WORK
-    ): Long = sessionDao.insert(
+        phase: SessionPhase = SessionPhase.WORK,
+        completionKey: String? = null,
+    ): Long = sessionDao.insertIgnore(
         PomoraSession(
             taskId = taskId,
             startTime = startTime,
             durationMinutes = durationMinutes,
             status = SessionStatus.COMPLETED,
             completedAt = completedAt,
-            phase = phase
+            phase = phase,
+            completionKey = completionKey,
         )
     )
 
+    /**
+     * 写入一条中途放弃的会话。
+     *
+     * 与 [recordCompleted] 共用幂等键：同一阶段实例不可能既记完成又记放弃 ——
+     * 谁先落库谁生效，后来者被唯一索引挡掉。
+     */
     suspend fun recordCancelled(
         taskId: Long?,
         durationMinutes: Int,
         startTime: Long,
-        phase: SessionPhase = SessionPhase.WORK
-    ): Long = sessionDao.insert(
+        phase: SessionPhase = SessionPhase.WORK,
+        completionKey: String? = null,
+    ): Long = sessionDao.insertIgnore(
         PomoraSession(
             taskId = taskId,
             startTime = startTime,
             durationMinutes = durationMinutes,
             status = SessionStatus.CANCELLED,
             completedAt = null,
-            phase = phase
+            phase = phase,
+            completionKey = completionKey,
         )
     )
 

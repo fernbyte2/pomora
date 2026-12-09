@@ -1,8 +1,10 @@
 package io.github.fernbyte2.pomora.ui.settings
 
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -18,6 +20,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.service.AndroidPhaseAlarmScheduler
 import io.github.fernbyte2.pomora.service.DndController
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.nextCard
@@ -43,11 +46,15 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
 
     var notificationsGranted by remember { mutableStateOf(DndController.canPostNotifications(context)) }
     var hasDndAccess by remember { mutableStateOf(DndController.hasAccess(context)) }
+    // 精确闹钟只影响「息屏省电时提不提醒得准」，不给授权也能正常计时，所以这里不索权，
+    // 只把状态摆出来让用户自己决定。
+    var exactAlarmGranted by remember { mutableStateOf(exactAlarmAllowed(context)) }
 
     // 用户跳转系统设置授权后按返回回到本页时立即刷新权限状态。
     LifecycleResumeEffect(Unit) {
         notificationsGranted = DndController.canPostNotifications(context)
         hasDndAccess = DndController.hasAccess(context)
+        exactAlarmGranted = exactAlarmAllowed(context)
         onPauseOrDispose { }
     }
 
@@ -163,6 +170,19 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
                     checked = simplifiedProgress,
                     onCheckedChange = { app.setSimplifiedProgress(it) },
                 )
+                // Android 12 起「精确闹钟」是特殊访问权限：不授权也能计时，
+                // 只是深度休眠下提醒可能迟到几分钟。所以做成引导项而不是开关。
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ArrowPreference(
+                        title = stringResource(R.string.timer_settings_exact_alarm_title),
+                        summary = if (exactAlarmGranted) {
+                            stringResource(R.string.timer_settings_exact_alarm_granted)
+                        } else {
+                            stringResource(R.string.timer_settings_exact_alarm_denied)
+                        },
+                        onClick = { AndroidPhaseAlarmScheduler.openExactAlarmSettings(context) },
+                    )
+                }
             }
         }
 
@@ -188,6 +208,18 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * 当前是否允许排精确闹钟；低于 Android 12 一律视为可用（系统本来就没这个限制）。
+ *
+ * 直接查 `AlarmManager` 而不复用 `AndroidPhaseAlarmScheduler`：这里只要一次同步读状态，
+ * 为了问一句话构造一个调度器对象是绕路。
+ */
+private fun exactAlarmAllowed(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+    val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return false
+    return runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
 }
 
 private fun openAppNotificationSettings(context: Context) {

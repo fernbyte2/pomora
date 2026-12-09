@@ -2,6 +2,7 @@ package io.github.fernbyte2.pomora.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
@@ -13,6 +14,16 @@ interface SessionDao {
 
     @Insert
     suspend fun insert(session: PomoraSession): Long
+
+    /**
+     * 幂等插入：命中 `completion_key` 唯一索引时忽略并返回 -1。
+     *
+     * 到点结算有三条可能先到的路径（前台协程 tick、AlarmManager 广播、重启后的恢复结算），
+     * 它们都会尝试写同一条记录；靠数据库的唯一索引互斥，比在内存里加锁可靠得多
+     * —— 进程被杀时锁也没了，而索引还在。
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(session: PomoraSession): Long
 
     @Query("SELECT * FROM sessions ORDER BY start_time DESC")
     suspend fun getAll(): List<PomoraSession>

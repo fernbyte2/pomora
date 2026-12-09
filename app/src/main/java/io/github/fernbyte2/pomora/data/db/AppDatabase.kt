@@ -10,7 +10,7 @@ import io.github.fernbyte2.pomora.data.model.Task
 
 @Database(
     entities = [Task::class, PomoraSession::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -33,7 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(Migrations.MIGRATION_1_2)
+                    .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

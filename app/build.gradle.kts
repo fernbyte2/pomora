@@ -94,8 +94,10 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.outputs.forEach { output ->
-                output.versionCode?.set(4)
-                output.versionName?.set("1.0.3")
+                // 发布编号必须严格递增：v1.0.2=3、v1.0.3=4，故本次为 5。
+                // 任务书写的是 (4)，那是按 v1.0.2 起算的笔误，照抄会让覆盖安装被系统拒绝。
+                output.versionCode?.set(5)
+                output.versionName?.set("1.1.0")
             }
         }
     }
@@ -161,6 +163,8 @@ dependencies {
 
     // Testing
     testImplementation("junit:junit:4.13.2")
+    // Room 迁移测试（MigrationTestHelper 读取 app/schemas 下的历史 schema）
+    androidTestImplementation("androidx.room:room-testing:2.7.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")

@@ -197,6 +197,9 @@
     <string name="timer_settings_simplified_progress_title">Simplified Progress</string>
     <string name="timer_settings_simplified_progress_on">Show progress for the current session only</string>
     <string name="timer_settings_simplified_progress_off">Show progress across the entire round (all focus and break sessions)</string>
+    <string name="timer_settings_exact_alarm_title">Exact Alerts</string>
+    <string name="timer_settings_exact_alarm_granted">Granted · Session-end alerts fire on time even in deep sleep</string>
+    <string name="timer_settings_exact_alarm_denied">Not granted · Alerts may be a few minutes late during deep sleep; tap to allow</string>
     <string name="timer_settings_section_dnd">Do Not Disturb</string>
     <string name="timer_settings_dnd_title">Enable DND During Focus</string>
     <string name="timer_settings_dnd_summary_granted">Automatically switch to Priority Only during focus, and restore on break or pause</string>
@@ -267,6 +270,7 @@
     <string name="backup_error_invalid_session_id">Invalid backup file (invalid session ID)</string>
     <string name="backup_error_duplicate_session_id">Invalid backup file (duplicate session ID)</string>
     <string name="backup_error_missing_task_ref">Invalid backup file (session references missing task)</string>
+    <string name="backup_error_duplicate_completion_key">Invalid backup file (duplicate session idempotency key)</string>
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">About</string>

@@ -57,6 +57,14 @@ object BackupManager {
         INVALID_SESSION_ID,
         DUPLICATE_SESSION_ID,
         MISSING_TASK_REF,
+
+        /**
+         * 备份里出现重复的非空 `completionKey`。
+         *
+         * v1.1.0 起该字段进了唯一索引，手改过的 JSON 若出现重复，导入时会撞唯一约束整笔回滚。
+         * 与其报一个莫名其妙的 SQLite 错误，不如在这里明确拦下并告诉用户文件有问题。
+         */
+        DUPLICATE_COMPLETION_KEY,
     }
 
     /** 统一序列化配置。 */
@@ -144,6 +152,12 @@ object BackupManager {
 
         if (payload.sessions.any { session -> session.taskId?.let { it !in taskIdSet } == true }) {
             return ValidationError.MISSING_TASK_REF
+        }
+
+        // 空 completionKey 是合法的（v1.0.x 的旧记录全是 null），只拦重复的非空值。
+        val completionKeys = payload.sessions.mapNotNull { it.completionKey?.takeIf(String::isNotBlank) }
+        if (completionKeys.toSet().size != completionKeys.size) {
+            return ValidationError.DUPLICATE_COMPLETION_KEY
         }
         return null
     }
@@ -248,6 +262,8 @@ object BackupManager {
         ValidationError.INVALID_SESSION_ID -> res.getString(R.string.backup_error_invalid_session_id)
         ValidationError.DUPLICATE_SESSION_ID -> res.getString(R.string.backup_error_duplicate_session_id)
         ValidationError.MISSING_TASK_REF -> res.getString(R.string.backup_error_missing_task_ref)
+        ValidationError.DUPLICATE_COMPLETION_KEY ->
+            res.getString(R.string.backup_error_duplicate_completion_key)
     }
 
     private fun Throwable.readableMessage(): String =

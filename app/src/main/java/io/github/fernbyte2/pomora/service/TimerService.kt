@@ -143,6 +143,28 @@ class TimerService : Service() {
             }
         }
 
+        /**
+         * 降级通道：用普通通知发布同一条计时/提醒通知。
+         *
+         * 两个场景会走到这里：
+         * - `targetSdk 35+` 限制下 `startForegroundService()` 被系统拒绝（例如用户刚锁屏、
+         *   应用在后台被判定为不允许启动前台服务）；
+         * - [io.github.fernbyte2.pomora.service.BootCompletedReceiver] 结算超期阶段 ——
+         *   那里**绝对不能**调 `startForegroundService()`，否则重启后必崩。
+         *
+         * 通知本身没变（点进去仍然是 App 的计时页，响铃时带「停止闹钟」按钮），
+         * 只是它不再绑定前台服务：进程被回收后通知可能被系统清掉，提醒已经发出去了就算达标。
+         */
+        @SuppressLint("MissingPermission")
+        fun postFallbackNotification(context: Context, state: TimerNotificationState) {
+            if (!canPostNotifications(context)) return
+            createChannel(context)
+            runCatching {
+                NotificationManagerCompat.from(context)
+                    .notify(NOTIFICATION_ID, buildNotification(context, state))
+            }.onFailure { Logger.w("Service", "降级通知发布失败：${it.message}") }
+        }
+
         private fun createChannel(context: Context) {
             val res = context.appLocalizedContext().resources
             val channel = NotificationChannel(

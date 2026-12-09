@@ -38,6 +38,16 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
 
     /** 运行中阶段的截止时刻（elapsedRealtime 基准）。 */
     private var deadline: Long = 0L
+
+    /**
+     * 运行中阶段的截止时刻（elapsedRealtime 基准）；非 RUNNING 时为 null。
+     *
+     * 对外暴露它，是为了让「写快照」与「排 AlarmManager」用同一个数 —— 各自拿
+     * `now + remaining` 再算一遍会差出几百微秒到 1 毫秒，闹钟与状态机的到点判定就对不齐了。
+     */
+    val currentDeadlineElapsed: Long?
+        get() = if (status == TimerStatus.RUNNING) deadline else null
+
     val totalMillis: Long
         get() = config.durationOf(phase)
 
@@ -100,6 +110,34 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
         this.remainingMillis = remainingMillis.coerceIn(0L, config.durationOf(phase))
         if (this.status == TimerStatus.RUNNING) {
             deadline = now + this.remainingMillis
+        }
+    }
+
+    /**
+     * 从持久化快照完整还原状态机（含当前阶段绑定的 [TimerConfig] 与轮次计数）。
+     *
+     * 与 [restore] 的区别：那个只服务于「撤销重置」，不动配置与轮次；
+     * 冷启动恢复必须把配置也一起还原 —— 否则用户后来在设置页改了时长，
+     * 会把一个正在跑的 25 分钟专注悄悄改成 50 分钟。
+     */
+    fun restoreSnapshot(
+        config: TimerConfig,
+        phase: TimerPhase,
+        status: TimerStatus,
+        remainingMillis: Long,
+        completedWorkSessions: Int,
+        now: Long,
+    ) {
+        this.config = config
+        this.phase = phase
+        this.completedWorkSessions = completedWorkSessions.coerceAtLeast(0)
+        // COMPLETED 只是「刚走完、还没 advance」的瞬间态，恢复成它没有意义，按 IDLE 处理。
+        this.status = if (status == TimerStatus.COMPLETED) TimerStatus.IDLE else status
+        this.remainingMillis = remainingMillis.coerceIn(0L, config.durationOf(phase))
+        this.deadline = if (this.status == TimerStatus.RUNNING) {
+            now + this.remainingMillis
+        } else {
+            0L
         }
     }
 

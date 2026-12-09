@@ -13,6 +13,8 @@ import io.github.fernbyte2.pomora.logger.FileLogger
 import io.github.fernbyte2.pomora.settings.AppLanguage
 import io.github.fernbyte2.pomora.settings.AppSettings
 import io.github.fernbyte2.pomora.theme.ThemeMode
+import io.github.fernbyte2.pomora.timer.ActiveTimerStorage
+import io.github.fernbyte2.pomora.timer.DataStoreActiveTimerStorage
 import io.github.fernbyte2.pomora.timer.TimerController
 import io.github.fernbyte2.pomora.util.TimerConfig
 import kotlinx.coroutines.CompletableDeferred
@@ -47,10 +49,18 @@ class PomoraApplication : Application() {
     @Volatile
     private var timerControllerInitialized = false
 
+    /** 进行中计时的持久化层（独立 DataStore，不混进用户设置，也不进备份文件）。 */
+    val activeTimerStore: ActiveTimerStorage by lazy { DataStoreActiveTimerStorage(this) }
+
     /** 应用级计时控制器（页面销毁不丢计时）。 */
     val timerController: TimerController by lazy {
         timerControllerInitialized = true
         TimerController(this)
+    }
+
+    /** 供非协程持有者的轻量异步投递（勿扰标记、接收器里的临时工作）。 */
+    internal fun appScopeLaunch(block: suspend () -> Unit) {
+        appScope.launch { block() }
     }
 
     internal fun onTimerServiceDestroyed() {
