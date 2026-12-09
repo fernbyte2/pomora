@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * 开机后的计时状态兜底。
@@ -39,12 +40,16 @@ import kotlinx.coroutines.launch
 class BootCompletedReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
-            intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED
-        ) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
         val app = context.applicationContext as? PomoraApplication ?: return
+        if (app.isTimerControllerInitialized) {
+            // 某些 ROM 上 BOOT_COMPLETED 广播会延后几十秒送达，此时用户可能已手动打开 App，
+            // 计时控制器已在活跃运行并完成冷启动恢复，这里绝不能再覆盖其状态或勿扰。
+            Logger.i("Boot", "开机广播到达时 TimerController 已活跃，跳过")
+            return
+        }
         val pendingResult = goAsync()
         Logger.i("Boot", "开机广播：检查计时快照")
 
@@ -77,8 +82,10 @@ class BootCompletedReceiver : BroadcastReceiver() {
                         if (tookDnd) DndController.restoreAfterRecovery(app)
                     }
 
-                    is RecoveryDecision.RestoreAlarmRinging ->
+                    is RecoveryDecision.RestoreAlarmRinging -> {
                         postStandaloneRing(app, snapshot, snapshot.completedPhase ?: snapshot.phase)
+                        if (tookDnd) DndController.restoreAfterRecovery(app)
+                    }
 
                     is RecoveryDecision.SettleAndRing ->
                         settleAndNotify(app, snapshot, decision, clock)
@@ -172,7 +179,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     taskId = snapshot.taskId,
                     taskTitle = snapshot.taskTitle,
                     phaseStartedAtWall = wallNow,
-                    phaseInstanceId = snapshot.phaseInstanceId,
+                    // 下一阶段是全新实例，必须生成新的 phaseInstanceId，避免复用刚刚落库的幂等键。
+                    phaseInstanceId = UUID.randomUUID().toString(),
                     elapsedDeadline = null,
                     wallDeadline = null,
                     bootCount = clock.bootCount(),
@@ -187,7 +195,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         if (runCatching { app.activeTimerStore.isDndTakenOver() }.getOrDefault(false)) {
             DndController.restoreAfterRecovery(app)
         }
-        Logger.i("Boot", "补记完成记录：${snapshot.phase.label}（重复则跳过=$settled）")
+        Logger.i("Boot", "补记完成记录：${snapshot.phase.label}（新写入=$settled）")
     }
 
     /** 只发一条普通通知（带「停止 / 打开」入口），绝不启动前台服务。 */

@@ -195,6 +195,42 @@ class TimerRecoveryResolverTest {
     }
 
     @Test
+    fun runningExpiredSameBoot_wallClockJumpedForwardTwoHours_stillSettlesAudibly() {
+        // 同一次开机周期内仅超期 5 秒，即便用户手动把墙钟拨快了 2 小时，
+        // 单调时钟依然精确知道它刚刚走完，绝不能误判成「隔夜过期」而把闹钟静音。
+        val clock = FakeClock(
+            elapsed = 305_000L,
+            wall = wallStart + 2 * 3_600_000L,
+            boot = 7,
+        )
+        val running = snapshot(
+            elapsedDeadline = 300_000L,
+            wallDeadline = wallStart + workMillis,
+        )
+
+        val settle = TimerRecoveryResolver.resolve(running, clock) as RecoveryDecision.SettleAndRing
+        assertTrue(settle.audible)
+        assertEquals(wallStart + workMillis, settle.completedAtWall)
+    }
+
+    @Test
+    fun runningExpiredSameBoot_overTenMinutesByMonotonicClock_settlesSilently() {
+        val clock = FakeClock(
+            elapsed = 300_000L + TimerRecoveryResolver.STALE_ALARM_MS + 1_000L,
+            wall = wallStart + workMillis + TimerRecoveryResolver.STALE_ALARM_MS + 1_000L,
+            boot = 7,
+        )
+        val running = snapshot(
+            elapsedDeadline = 300_000L,
+            wallDeadline = wallStart + workMillis,
+        )
+
+        val settle = TimerRecoveryResolver.resolve(running, clock) as RecoveryDecision.SettleAndRing
+        assertFalse(settle.audible)
+        assertEquals(wallStart + workMillis, settle.completedAtWall)
+    }
+
+    @Test
     fun runningExpiredOverNight_settlesSilently() {
         val clock = FakeClock(elapsed = 0L, wall = wallStart + 10 * 3_600_000L, boot = 8)
         val running = snapshot(wallDeadline = wallStart + workMillis)

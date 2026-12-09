@@ -49,12 +49,12 @@ class AndroidPhaseAlarmScheduler(context: Context) : PhaseAlarmScheduler {
     private val alarmManager: AlarmManager? =
         runCatching { appContext.getSystemService(AlarmManager::class.java) }.getOrNull()
 
-    private fun pendingIntent(): PendingIntent? = runCatching {
+    private fun pendingIntentForCancel(): PendingIntent? = runCatching {
         PendingIntent.getBroadcast(
             appContext,
             REQUEST_CODE_DEADLINE,
             Intent(appContext, TimerAlarmReceiver::class.java).setAction(ACTION_PHASE_DEADLINE),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
     }.getOrNull()
 
@@ -110,7 +110,7 @@ class AndroidPhaseAlarmScheduler(context: Context) : PhaseAlarmScheduler {
     override fun cancel() {
         val manager = alarmManager ?: return
         runCatching {
-            val pi = pendingIntent() ?: return
+            val pi = pendingIntentForCancel() ?: return
             manager.cancel(pi)
             pi.cancel()
         }.onFailure { Logger.w("Alarm", "取消闹钟失败：${it.message}") }

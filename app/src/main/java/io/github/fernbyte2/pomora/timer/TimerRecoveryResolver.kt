@@ -109,7 +109,16 @@ object TimerRecoveryResolver {
             if (remaining > 0L) {
                 return RecoveryDecision.RestoreRunning(remaining.coerceAtMost(phaseDuration))
             }
-            return settle(snapshot, phaseDuration, wallNow, overdueMillis = -remaining)
+            // 同一次开机周期内单调时钟完全可信：超期时长只看单调时钟，
+            // 绝不混入 wallNow - completedAtWall，否则用户把系统时间往前拨 1 小时后
+            // 刚刚正常走完的番茄会被误判为「隔夜超期」而静音。
+            return settle(
+                snapshot = snapshot,
+                phaseDuration = phaseDuration,
+                wallNow = wallNow,
+                overdueMillis = -remaining,
+                useWallOverdue = false,
+            )
         }
 
         if (wallDeadline != null) {
@@ -120,7 +129,13 @@ object TimerRecoveryResolver {
                     remaining.coerceIn(1L, phaseDuration)
                 )
             }
-            return settle(snapshot, phaseDuration, wallNow, overdueMillis = -remaining)
+            return settle(
+                snapshot = snapshot,
+                phaseDuration = phaseDuration,
+                wallNow = wallNow,
+                overdueMillis = -remaining,
+                useWallOverdue = true,
+            )
         }
 
         // 两个截止时刻都缺失（极老的脏快照）：只能相信写入瞬间的 remainingMillis。
@@ -128,7 +143,13 @@ object TimerRecoveryResolver {
         if (remaining > 0L) {
             return RecoveryDecision.RestoreRunning(remaining.coerceIn(1L, phaseDuration))
         }
-        return settle(snapshot, phaseDuration, wallNow, overdueMillis = 0L)
+        return settle(
+            snapshot = snapshot,
+            phaseDuration = phaseDuration,
+            wallNow = wallNow,
+            overdueMillis = 0L,
+            useWallOverdue = true,
+        )
     }
 
     private fun settle(
@@ -136,12 +157,17 @@ object TimerRecoveryResolver {
         phaseDuration: Long,
         wallNow: Long,
         overdueMillis: Long,
+        useWallOverdue: Boolean,
     ): RecoveryDecision {
         val scheduledCompletionWall = snapshot.wallDeadline
             ?: (snapshot.phaseStartedAtWall + phaseDuration)
         // 时钟被往回拨到开始时间之前时，截止时刻会早于真实发生时段，钳到阶段终点。
         val completedAtWall = maxOf(scheduledCompletionWall, snapshot.phaseStartedAtWall + phaseDuration)
-        val overdue = maxOf(overdueMillis, wallNow - completedAtWall, 0L)
+        val overdue = if (useWallOverdue) {
+            maxOf(overdueMillis, wallNow - completedAtWall, 0L)
+        } else {
+            overdueMillis.coerceAtLeast(0L)
+        }
         return RecoveryDecision.SettleAndRing(
             audible = overdue <= STALE_ALARM_MS,
             completedAtWall = completedAtWall,

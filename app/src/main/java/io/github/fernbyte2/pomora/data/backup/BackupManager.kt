@@ -247,7 +247,13 @@ object BackupManager {
             taskDao.getAll().forEach { taskDao.delete(it) }
 
             payload.tasks.forEach { taskDao.insert(it) }
-            payload.sessions.forEach { sessionDao.insert(it) }
+            // 将空白 completionKey 归一化为 null，与 validatePayload 的判定口径一致，
+            // 避免多条空串 "" 撞上 SQLite 唯一索引（SQLite 仅对 NULL 允许重复）。
+            payload.sessions.forEach { session ->
+                sessionDao.insert(
+                    session.copy(completionKey = session.completionKey?.takeIf(String::isNotBlank))
+                )
+            }
         }
     }
 

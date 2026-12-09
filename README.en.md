@@ -48,7 +48,7 @@ Pomora is a **Pomodoro technique timer** that follows the visual language of Xia
 - **Android 8.0 (API 26) minimum, targetSdk 37.** Verified on a physical device and fully validated on an API 37 emulator.
 - **No frosted glass below API 33**: those systems lack `RuntimeShader`, so glass falls back to a translucent solid color. Functionality is unaffected, only the blur is missing.
 - **Background timing relies on a foreground service**: some vendor ROMs kill background processes, so whitelist the app in system settings. Since `v1.1.0` the timer state is persisted: after the OS reclaims the process or the device reboots, reopening the app resumes the remaining time; a phase that has not finished yet is also settled by an `AlarmManager` wake-up while the device sleeps.
-- **Exact reminders need manual authorization (Android 12+)**: `SCHEDULE_EXACT_ALARM` is a special access permission. Timing works without it, but reminders may be delayed by a few minutes in deep sleep; grant it under "Settings → Timer → Exact reminders".
+- **Exact alerts need manual authorization (Android 12+)**: `SCHEDULE_EXACT_ALARM` is a special access permission. Timing works without it, but alerts may be delayed by a few minutes in deep sleep; grant it under "Settings → Timer → Exact Alerts".
 - **Do Not Disturb requires manual authorization**: `ACCESS_NOTIFICATION_POLICY` is a special permission that must be granted separately in system settings.
 - **No cloud sync**: no account, no server. Data stays local; use JSON backup to migrate.
 

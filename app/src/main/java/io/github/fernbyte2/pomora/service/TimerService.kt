@@ -61,10 +61,17 @@ class TimerService : Service() {
             }
 
             ACTION_STOP_ALARM -> {
-                // 通知栏的「停止闹钟」：走 Controller 的统一入口，
-                // 这样「按停后是否自动开始下一阶段」的开关对两种入口表现一致。
-                (application as? PomoraApplication)?.timerController?.dismissAlarm()
+                // 通知栏的「停止闹钟」：走 Controller 的异步恢复入口，
+                // 即使进程已被回收或刚开机也能先恢复状态再按停，同时遵循「自动开始下一阶段」开关。
+                val app = application as? PomoraApplication
                 Logger.i("Service", "从通知停止闹钟")
+                if (app != null) {
+                    app.timerController.dismissAlarmFromNotification {
+                        if (!isForegroundRunning) stopSelf(startId)
+                    }
+                } else {
+                    stopSelf(startId)
+                }
             }
 
             ACTION_STOP -> {
@@ -161,8 +168,15 @@ class TimerService : Service() {
             createChannel(context)
             runCatching {
                 NotificationManagerCompat.from(context)
-                    .notify(NOTIFICATION_ID, buildNotification(context, state))
+                    .notify(NOTIFICATION_ID, buildNotification(context, state, ongoing = false))
             }.onFailure { Logger.w("Service", "降级通知发布失败：${it.message}") }
+        }
+
+        /** 主动清除常驻或降级通道发出的计时通知。 */
+        fun cancelNotification(context: Context) {
+            runCatching {
+                NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            }.onFailure { Logger.w("Service", "清除通知失败：${it.message}") }
         }
 
         private fun createChannel(context: Context) {
@@ -181,7 +195,11 @@ class TimerService : Service() {
                 ?.createNotificationChannel(channel)
         }
 
-        private fun buildNotification(context: Context, state: TimerNotificationState): Notification {
+        private fun buildNotification(
+            context: Context,
+            state: TimerNotificationState,
+            ongoing: Boolean = true,
+        ): Notification {
             val contentIntent = PendingIntent.getActivity(
                 context,
                 0,
@@ -196,7 +214,8 @@ class TimerService : Service() {
                 .setContentTitle(state.title)
                 .setContentText(state.text)
                 .setContentIntent(contentIntent)
-                .setOngoing(true)
+                .setOngoing(ongoing)
+                .setAutoCancel(!ongoing)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setShowWhen(false)

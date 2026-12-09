@@ -127,6 +127,13 @@ class TimerController(
     /** 用户是否已经抢先操作过（恢复不再回滚用户点击）。 */
     private var userActed = false
 
+    /** 通知栏「停止闹钟」是否在冷启动恢复完成前到达（到达则恢复时不补响铃）。 */
+    private var pendingNotificationDismiss = false
+
+    /** 最近一次快照写盘任务，供后台广播在 `goAsync().finish()` 前等待落盘完成。 */
+    @Volatile
+    private var lastPersistJob: Job? = null
+
     init {
         scope.launch {
             app.timerConfig.collect { config ->
@@ -190,6 +197,8 @@ class TimerController(
         PhaseAlerter.stopAll(app)
         alarmRinging = false
         completedPhase = null
+        // 响铃期间收到的时长修改被暂缓应用；按停后立即让最新设置生效到下一阶段。
+        machine.applyConfig(app.timerConfig.value)
         if (startNext && machine.status == TimerStatus.IDLE) {
             phaseInstanceId = newInstanceId()
             phaseStartedAt = clock.wallTimeMillis()
@@ -199,6 +208,32 @@ class TimerController(
             Logger.i("Timer", "按停闹钟，停在 ${machine.phase.label} 起点")
         }
         afterStateChange()
+    }
+
+    /**
+     * 通知栏「停止闹钟」按钮的异步入口。
+     *
+     * 当进程在重启后或系统回收后被通知按钮冷启动时，必须先等恢复与设置加载落定
+     * 再调用 [dismissAlarm]（同时抑制恢复期瞬时响铃），并在快照落盘后回调 [onDone]
+     * 让服务安全 `stopSelf()`。
+     */
+    fun dismissAlarmFromNotification(onDone: () -> Unit = {}) {
+        scope.launch {
+            pendingNotificationDismiss = true
+            try {
+                awaitRecovered()
+                if (alarmRinging) {
+                    dismissAlarm()
+                } else {
+                    // 兜底清除可能残留的降级通知。
+                    TimerService.cancelNotification(app)
+                }
+                flushPersistence()
+            } finally {
+                pendingNotificationDismiss = false
+                onDone()
+            }
+        }
     }
 
     /**
@@ -336,6 +371,7 @@ class TimerController(
      */
     suspend fun onDeadlineAlarmFired(expectedInstanceId: String?) {
         awaitRecovered()
+        var dbWriteJob: Job? = null
         withContext(Dispatchers.Main.immediate) {
             if (machine.status != TimerStatus.RUNNING) {
                 Logger.i("Timer", "到点广播到来但当前不是运行态（${machine.status}），忽略")
@@ -348,20 +384,34 @@ class TimerController(
                 )
                 return@withContext
             }
-            val event = machine.tick(now())
+            var event = machine.tick(now())
             publish()
+            if (event !is TimerEvent.PhaseCompleted &&
+                machine.remainingMillis in 1L..EARLY_WAKE_TOLERANCE_MS
+            ) {
+                // 系统提前几百毫秒把进程唤醒：在 goAsync() 10 秒窗口内原地等待到点直接结算，
+                // 避免重排 setAndAllowWhileIdle 撞上 Android Doze 9 分钟节流导致提醒大延误。
+                val currentInstance = phaseInstanceId
+                val waitMs = machine.remainingMillis + EARLY_WAKE_PAD_MS
+                Logger.d("Timer", "提前唤醒，剩余 ${machine.remainingMillis}ms，等待 ${waitMs}ms 后结算")
+                delay(waitMs)
+                if (machine.status != TimerStatus.RUNNING || phaseInstanceId != currentInstance) {
+                    return@withContext
+                }
+                event = machine.tick(now())
+                publish()
+            }
             if (event is TimerEvent.PhaseCompleted) {
-                onPhaseCompleted(event)
+                dbWriteJob = onPhaseCompleted(event)
                 return@withContext
             }
-            if (machine.remainingMillis in 1L..EARLY_WAKE_TOLERANCE_MS) {
-                // 系统可能提前几百毫秒把进程唤醒：补排一次极短的闹钟，
-                // 否则这一次广播白跑，下一次要等到 Doze 窗口，提醒会迟到。
-                Logger.d("Timer", "提前唤醒，剩余 ${machine.remainingMillis}ms，补排短闹钟")
-                alarmScheduler.schedule(now() + machine.remainingMillis + EARLY_WAKE_PAD_MS, phaseInstanceId)
-            }
+            // 若因系统极异常提前过久唤醒，重新排定至原定截止时刻。
+            syncAlarm()
             syncService(force = true)
         }
+        // 在广播释放 goAsync() 锁前确保数据库记录与快照均已落盘，防止 Doze 立即冻结进程丢写。
+        dbWriteJob?.join()
+        flushPersistence()
     }
 
     /** 语言切换时刷新运行中的前台通知文案。 */
@@ -382,6 +432,9 @@ class TimerController(
      */
     private suspend fun restoreIfNeeded() {
         try {
+            // 先等用户设置加载完成，确保恢复期响铃/振动/耳机模式/勿扰开关/语言全部使用真实配置，
+            // 不会因为冷启动竞态读到默认初值（例如把用户已开启的勿扰误关、或无视静音/耳机模式设置）。
+            app.awaitSettingsLoaded()
             val snapshot = runCatching { store.load() }.getOrElse {
                 Logger.w("Timer", "读取计时快照失败：${it.message}")
                 null
@@ -415,16 +468,19 @@ class TimerController(
         snapshot: ActiveTimerSnapshot,
         decision: RecoveryDecision,
     ) {
-        // 关联任务在所有需要恢复的判定里都要带回来，否则通知栏与入库会丢任务。
+        if (decision == RecoveryDecision.NothingToRestore) {
+            runCatching { store.clear() }
+            restoreDndIfLeftOver()
+            return
+        }
+
+        // 关联任务在所有有效恢复分支里都要带回来，否则通知栏与入库会丢任务。
         selectedTaskId = snapshot.taskId
         taskTitle = snapshot.taskTitle
         _currentTaskId.value = snapshot.taskId
 
         when (decision) {
-            RecoveryDecision.NothingToRestore -> {
-                runCatching { store.clear() }
-                restoreDndIfLeftOver()
-            }
+            RecoveryDecision.NothingToRestore -> Unit
 
             is RecoveryDecision.RestoreRunning -> {
                 phaseInstanceId = snapshot.phaseInstanceId
@@ -484,7 +540,7 @@ class TimerController(
                 alarmRinging = true
                 completedPhase = snapshot.completedPhase
                 publish()
-                if (decision.audible) {
+                if (decision.audible && !pendingNotificationDismiss) {
                     // 十分钟内还值得出声：用户可能正等着这一下。
                     alert()
                 }
@@ -534,7 +590,7 @@ class TimerController(
                 phaseStartedAt = clock.wallTimeMillis()
                 alarmRinging = true
                 publish()
-                if (decision.audible) {
+                if (decision.audible && !pendingNotificationDismiss) {
                     alert()
                 }
                 Logger.i("Timer", "补记完成记录并进入响铃待按停：${snapshot.phase.label}")
@@ -645,13 +701,14 @@ class TimerController(
      * 落库带 [phaseInstanceId]：闹钟广播与协程 tick 可能几乎同时到，
      * 唯一索引会让第二条变成空操作，任务番茄数只加一次。
      */
-    private fun onPhaseCompleted(event: TimerEvent.PhaseCompleted) {
+    private fun onPhaseCompleted(event: TimerEvent.PhaseCompleted): Job {
         val wallNow = clock.wallTimeMillis()
         val startedAt = phaseStartedAt
-        if (event.phase == TimerPhase.WORK) {
+        val dbWriteJob = if (event.phase == TimerPhase.WORK) {
             val duration = machine.config.workMillis
             val taskId = selectedTaskId
             val key = phaseInstanceId
+            Logger.i("Timer", "完成一个专注（第 ${event.completedWorkSessions} 个），写入记录")
             ioScope.launch {
                 writer.recordCompletedWork(
                     taskId = taskId,
@@ -661,11 +718,11 @@ class TimerController(
                     completionKey = key,
                 )
             }
-            Logger.i("Timer", "完成一个专注（第 ${event.completedWorkSessions} 个），写入记录")
         } else {
             // 休息也落库，统计页才算得出「专注 vs 休息」的比例。
             val duration = machine.config.durationOf(event.phase)
             val key = phaseInstanceId
+            Logger.d("Timer", "完成 ${event.phase.label}，写入记录")
             ioScope.launch {
                 writer.recordCompletedBreak(
                     startedAt = startedAt,
@@ -674,7 +731,6 @@ class TimerController(
                     completionKey = key,
                 )
             }
-            Logger.d("Timer", "完成 ${event.phase.label}，写入记录")
         }
         commitResetAbandon()
 
@@ -693,6 +749,7 @@ class TimerController(
         stopTicker()
         ensureService()
         syncService(force = true)
+        return dbWriteJob
     }
 
     private fun buildPendingAbandonOrNull(): PendingAbandon? {
@@ -727,13 +784,20 @@ class TimerController(
      * 只在状态跃迁（开始 / 暂停 / 继续 / 重置 / 撤销 / 跳过 / 阶段完成 / 按停 / 关联任务）
      * 与冷启动恢复后调用；ticker 每 200ms 跑一次，绝不能走到这里。
      */
-    private fun persistSnapshot() {
+    private fun persistSnapshot(): Job {
         val snapshot = buildSnapshot()
-        persistScope.launch {
+        val job = persistScope.launch {
             runCatching {
                 if (snapshot == null) store.clear() else store.save(snapshot)
             }.onFailure { Logger.w("Timer", "写入计时快照失败：${it.message}") }
         }
+        lastPersistJob = job
+        return job
+    }
+
+    /** 等待最近一次已提交的快照写盘完成（供广播/通知回调退出前调用）。 */
+    private suspend fun flushPersistence() {
+        lastPersistJob?.join()
     }
 
     /** 当前的持久化快照；已经完全回到干净空闲态时返回 null（此时应清空快照）。 */
@@ -820,6 +884,9 @@ class TimerController(
     }
 
     private fun stopService() {
+        // 即使前台服务未运行（例如 BootCompletedReceiver 或 FGS 受限发的降级通知），
+        // 也必须把同 ID 的通知清掉，否则用户按停闹钟后通知会一直残留。
+        TimerService.cancelNotification(app)
         if (!serviceRunning && !TimerService.isForegroundRunning) return
         TimerService.stop(app)
         serviceRunning = false

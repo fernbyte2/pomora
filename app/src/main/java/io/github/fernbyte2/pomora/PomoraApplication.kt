@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 轻量手动依赖注入：数据库与仓库都是进程级单例，按需懒加载。
@@ -48,6 +49,10 @@ class PomoraApplication : Application() {
 
     @Volatile
     private var timerControllerInitialized = false
+
+    /** 计时控制器是否已在本进程构造（供 BootCompletedReceiver 避免覆盖已活跃的控制器）。 */
+    internal val isTimerControllerInitialized: Boolean
+        get() = timerControllerInitialized
 
     /** 进行中计时的持久化层（独立 DataStore，不混进用户设置，也不进备份文件）。 */
     val activeTimerStore: ActiveTimerStorage by lazy { DataStoreActiveTimerStorage(this) }
@@ -207,6 +212,18 @@ class PomoraApplication : Application() {
     /** 等待启动期同一次统计预热完成，避免 `StatsViewModel` 启动时再发一轮重复 SQL。 */
     suspend fun awaitInitialStats(): Pair<Long, StatsOverview>? = initialStatsPreload.await()
 
+    /**
+     * 等待 DataStore 首份设置加载完成（带短超时兜底，防止异常存储导致挂死）。
+     *
+     * 供 [TimerController] 冷启动恢复与后台到点广播使用：确保响铃、振动、耳机模式、
+     * 勿扰开关与语言等读取到的是用户持久化配置，而不是默认初值。
+     */
+    suspend fun awaitSettingsLoaded() {
+        withTimeoutOrNull(SETTINGS_LOAD_WAIT_MS) {
+            firstSettingsLoaded.await()
+        }
+    }
+
     /** 等待 DataStore 首份快照与统计预热完成（调用方配合短超时使用，不阻塞异常冷启动）。 */
     suspend fun awaitInitialWarmup() {
         firstSettingsLoaded.await()
@@ -320,27 +337,33 @@ class PomoraApplication : Application() {
         // 全挤在首帧附近抢 Dispatchers.IO，是「刚进应用卡一下」的主要来源之一。
         // 换成一条 snapshot 流后，DataStore 只被读一遍，字段分发在同一次回调里做完。
         appScope.launch {
-            settings.snapshot.collect { s ->
-                _themeMode.value = s.themeMode
-                persistedTimerConfig = s.timerConfig
-                // 快速计时开着时不覆盖内存里的 DebugFast，否则调试开关会被这里的重发冲掉。
-                if (!_fastTimerEnabled.value) _timerConfig.value = s.timerConfig
-                _developerMode.value = s.developerMode
-                _loggingEnabled.value = s.loggingEnabled
-                FileLogger.enabled = s.loggingEnabled
-                _dailyGoalMinutes.value = s.dailyGoalMinutes
-                _ringEnabled.value = s.ringEnabled
-                _vibrateEnabled.value = s.vibrateEnabled
-                _ringtoneUri.value = s.ringtoneUri
-                _ringVolume.value = s.ringVolume
-                _language.value = s.language
-                _autoStartNext.value = s.autoStartNext
-                _headphoneMode.value = s.headphoneMode
-                _dndEnabled.value = s.dndEnabled
-                _simplifiedProgress.value = s.simplifiedProgress
-                _vibrationOnMillis.value = s.vibrationOnMillis
-                _vibrationOffMillis.value = s.vibrationOffMillis
-                _vibrationAmplitude.value = s.vibrationAmplitude
+            try {
+                settings.snapshot.collect { s ->
+                    _themeMode.value = s.themeMode
+                    persistedTimerConfig = s.timerConfig
+                    // 快速计时开着时不覆盖内存里的 DebugFast，否则调试开关会被这里的重发冲掉。
+                    if (!_fastTimerEnabled.value) _timerConfig.value = s.timerConfig
+                    _developerMode.value = s.developerMode
+                    _loggingEnabled.value = s.loggingEnabled
+                    FileLogger.enabled = s.loggingEnabled
+                    _dailyGoalMinutes.value = s.dailyGoalMinutes
+                    _ringEnabled.value = s.ringEnabled
+                    _vibrateEnabled.value = s.vibrateEnabled
+                    _ringtoneUri.value = s.ringtoneUri
+                    _ringVolume.value = s.ringVolume
+                    _language.value = s.language
+                    _autoStartNext.value = s.autoStartNext
+                    _headphoneMode.value = s.headphoneMode
+                    _dndEnabled.value = s.dndEnabled
+                    _simplifiedProgress.value = s.simplifiedProgress
+                    _vibrationOnMillis.value = s.vibrationOnMillis
+                    _vibrationOffMillis.value = s.vibrationOffMillis
+                    _vibrationAmplitude.value = s.vibrationAmplitude
+                    if (!firstSettingsLoaded.isCompleted) {
+                        firstSettingsLoaded.complete(Unit)
+                    }
+                }
+            } finally {
                 if (!firstSettingsLoaded.isCompleted) {
                     firstSettingsLoaded.complete(Unit)
                 }
@@ -368,5 +391,9 @@ class PomoraApplication : Application() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SETTINGS_LOAD_WAIT_MS = 2_000L
     }
 }

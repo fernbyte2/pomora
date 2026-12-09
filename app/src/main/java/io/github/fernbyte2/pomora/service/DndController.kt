@@ -121,7 +121,11 @@ object DndController {
             appliedByUs = true
             Logger.i("Dnd", "进程恢复：认领此前设置的勿扰所有权")
         } else {
-            Logger.i("Dnd", "进程恢复：当前 filter=$current，不认领勿扰所有权")
+            // 系统已不在我们切入的「仅优先」档位（可能已被用户手动关闭或切到完全静音），
+            // 立即清除陈旧的接管标记，防止将来误关用户自己开启的勿扰。
+            appliedByUs = false
+            persistTakenOver(context, false)
+            Logger.i("Dnd", "进程恢复：当前 filter=$current，放弃并清除旧勿扰接管标记")
         }
     }
 

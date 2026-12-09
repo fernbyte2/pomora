@@ -99,10 +99,11 @@ fun PomoraApp(
         withFrameNanos { }
         withFrameNanos { }
         beyondCount = 3
-        // 短上限等待 DataStore 与统计预热在启动图撤掉前合流，
-        // 避免首帧刚显示就撞上数据回流重组、与用户的第一次 Tab 点击叠加造成掉帧。
+        // 短上限等待 DataStore、统计预热与计时快照恢复在启动图撤掉前合流，
+        // 避免首帧刚显示就闪过默认 25:00 空闲态或撞上数据回流重组造成掉帧。
         withTimeoutOrNull(INITIAL_WARMUP_WAIT_MS) {
             app?.awaitInitialWarmup()
+            app?.timerController?.awaitRecovered()
         }
         withFrameNanos { }
         withFrameNanos { }
