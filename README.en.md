@@ -36,7 +36,7 @@ Pomora is a **Pomodoro technique timer** that follows the visual language of Xia
 - **Alerts**: ringtone + vibration when a phase ends. The ringtone uses its own audio stream (following alarm volume) and switches to the media stream in headphone mode to avoid speaker blast. Optionally enter Do Not Disturb while focusing.
 - **Tasks**: create / edit / delete with title, description, and completed pomodoro count. Tap a card to make it the current task; tap again to clear.
 - **Stats**: today's focus and break time, daily goal progress bar, 7-day and 30-day bar trends. Tap a range card for total time, daily average, per-day bars, time-of-day distribution, and the focus/break ratio.
-- **Backup**: export every task and session to a single JSON file and import it back — the way to migrate across phones or package names.
+- **Backup**: export every task, session, and app setting (schema v2) to a single JSON file with a pre-import preview dialog, while remaining backwards compatible with legacy schema v1 backups; Android cloud auto-backup is disabled so local JSON backup stays the single source of truth for migration
 - **Appearance**: follow system / light / dark, with a fixed tomato red `#E5484D` accent (no wallpaper-based color extraction).
 - **Language**: English and Simplified Chinese, switchable inside the app without changing the system language.
 - **Other**: in-app log viewer and export, and in-app reading of full third-party license texts.

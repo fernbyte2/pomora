@@ -3,6 +3,7 @@ package io.github.fernbyte2.pomora
 import android.app.Application
 import androidx.room.InvalidationTracker
 import androidx.room.withTransaction
+import io.github.fernbyte2.pomora.data.backup.BackupSettingsSnapshot
 import io.github.fernbyte2.pomora.data.db.AppDatabase
 import io.github.fernbyte2.pomora.data.model.Task
 import io.github.fernbyte2.pomora.data.repository.SessionRepository
@@ -17,6 +18,7 @@ import io.github.fernbyte2.pomora.timer.ActiveTimerStorage
 import io.github.fernbyte2.pomora.timer.DataStoreActiveTimerStorage
 import io.github.fernbyte2.pomora.timer.TimerController
 import io.github.fernbyte2.pomora.util.TimerConfig
+import io.github.fernbyte2.pomora.util.TimerStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +79,56 @@ class PomoraApplication : Application() {
     internal fun syncTimerTaskAfterRestore(restoredTasks: List<Task>) {
         if (timerControllerInitialized) {
             timerController.syncBoundTaskAfterRestore(restoredTasks)
+        }
+    }
+
+    /**
+     * 当前是否正在计时、暂停或响铃。
+     *
+     * 若计时控制器尚未初始化，则视为非活跃状态（不阻止备份恢复）。
+     */
+    internal fun isTimerBusyForRestore(): Boolean {
+        if (!timerControllerInitialized) return false
+        val state = timerController.state.value
+        return state.status == TimerStatus.RUNNING ||
+            state.status == TimerStatus.PAUSED ||
+            state.alarmRinging
+    }
+
+    /**
+     * 备份恢复专用：在单次 DataStore 事务中批量写入用户偏好，并立刻同步内存态 StateFlow。
+     *
+     * 不触碰 `developerMode`、`loggingEnabled` 与调试用 `_fastTimerEnabled`。
+     */
+    internal suspend fun applyRestoredSettings(backup: BackupSettingsSnapshot) {
+        val applied = settings.applyBackupSnapshot(backup)
+        _themeMode.value = AppSettings.parseThemeMode(applied.themeMode)
+        val restoredConfig = TimerConfig(
+            workMillis = applied.workMinutes * 60_000L,
+            shortBreakMillis = applied.shortBreakMinutes * 60_000L,
+            longBreakMillis = applied.longBreakMinutes * 60_000L,
+            longBreakInterval = applied.longBreakInterval,
+        )
+        persistedTimerConfig = restoredConfig
+        if (!_fastTimerEnabled.value) {
+            _timerConfig.value = restoredConfig
+        }
+        _dailyGoalMinutes.value = applied.dailyGoalMinutes
+        _ringEnabled.value = applied.ringEnabled
+        _vibrateEnabled.value = applied.vibrateEnabled
+        _ringtoneUri.value = applied.ringtoneUri
+        _ringVolume.value = applied.ringVolume
+        _language.value = AppSettings.parseLanguage(applied.languageTag)
+        _autoStartNext.value = applied.autoStartNext
+        _headphoneMode.value = applied.headphoneMode
+        _dndEnabled.value = applied.dndEnabled
+        _simplifiedProgress.value = applied.simplifiedProgress
+        _vibrationOnMillis.value = applied.vibrationOnMillis
+        _vibrationOffMillis.value = applied.vibrationOffMillis
+        _vibrationAmplitude.value = applied.vibrationAmplitude
+        if (timerControllerInitialized) {
+            timerController.refreshNotificationLanguage()
+            timerController.syncDnd()
         }
     }
 

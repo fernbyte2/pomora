@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,14 +18,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.data.backup.BackupManager
+import io.github.fernbyte2.pomora.data.backup.BackupPreview
+import io.github.fernbyte2.pomora.data.backup.RestoreSummary
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.nextCard
+import io.github.fernbyte2.pomora.util.appLocalizedContext
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -35,6 +44,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,47 +56,55 @@ import java.util.Locale
  * 也不需要处理「Android 10 之后分区存储怎么拿到外部目录」这类问题 ——
  * 用户在哪个位置授权，就只对哪一个 Uri 有一份临时读/写权限。
  *
- * 页面只负责「选文件 + 显示进度 + 报告结果」，真正的读写与事务在
- * [BackupManager] 里，UI 层拿到的永远是一个 Result，不会抛出异常。
- *
- * 进度用一个 [busy] 布尔量而不是页面级遮罩：导出/恢复通常一两秒就完成，
- * 期间把两行入口置灰并显示转圈，用户仍能返回上一页，比锁住整页更轻。
+ * 恢复采用两阶段流程：
+ * 1. 先检查计时是否空闲，再调用 [BackupManager.inspect] 解析并校验文件，
+ *    损坏、超大或版本过高的文件在确认弹窗前即刻拦截；
+ * 2. 通过预检后弹出 [ImportPreviewDialog] 展示备份时间、版本、任务数、记录数与是否含设置，
+ *    用户点「继续」后才调用 [BackupManager.import] 执行落盘。
  */
 @Composable
 fun BackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val app = context.applicationContext as? PomoraApplication
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
-    // 正在导出 / 恢复。置灰入口 + 行尾转圈，避免重复点击同一个动作。
-    var busy by remember { mutableStateOf(false) }
+    // 正在导出 / 预检 / 恢复。置灰入口 + 行尾转圈，避免重复点击同一个动作。
+    var busyAction by remember { mutableStateOf<BackupBusyAction?>(null) }
+    val busy = busyAction != null
 
-    // 用户选好文件后先存下来，等二次确认点「继续」才真正执行。
-    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    // 预检通过后暂存，等用户在预览弹窗点击「继续」才真正执行落盘。
+    var pendingImport by remember { mutableStateOf<PendingImport?>(null) }
+
+    // 恢复成功但携带降级/部分失败提醒时弹窗展示，确保用户不会错过可操作提示。
+    var restoreNotice by remember { mutableStateOf<RestoreSummary?>(null) }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
+    fun isTimerBusy(): Boolean = app?.isTimerBusyForRestore() == true
+
     fun runExport(uri: Uri) {
         if (busy) return
-        busy = true
+        busyAction = BackupBusyAction.EXPORTING
         scope.launch {
             try {
                 BackupManager.export(context, uri).fold(
                     onSuccess = {
-                        val tasksText = resources.getQuantityString(
+                        val currentRes = context.appLocalizedContext().resources
+                        val tasksText = currentRes.getQuantityString(
                             R.plurals.backup_task_count,
                             it.taskCount,
                             it.taskCount,
                         )
-                        val sessionsText = resources.getQuantityString(
+                        val sessionsText = currentRes.getQuantityString(
                             R.plurals.backup_session_count,
                             it.sessionCount,
                             it.sessionCount,
                         )
                         toast(
-                            resources.getString(
+                            currentRes.getString(
                                 R.string.backup_export_success,
                                 tasksText,
                                 sessionsText,
@@ -99,42 +117,77 @@ fun BackupScreen(onBack: () -> Unit) {
                 )
             } finally {
                 // 失败也要复位，否则入口会一直灰着。
-                busy = false
+                busyAction = null
             }
         }
     }
 
-    fun runImport(uri: Uri) {
+    fun runInspect(uri: Uri) {
         if (busy) return
-        busy = true
+        if (isTimerBusy()) {
+            toast(resources.getString(R.string.backup_error_timer_active))
+            return
+        }
+        busyAction = BackupBusyAction.INSPECTING
         scope.launch {
             try {
-                BackupManager.import(context, uri).fold(
-                    onSuccess = {
-                        val tasksText = resources.getQuantityString(
-                            R.plurals.backup_task_count,
-                            it.taskCount,
-                            it.taskCount,
-                        )
-                        val sessionsText = resources.getQuantityString(
-                            R.plurals.backup_session_count,
-                            it.sessionCount,
-                            it.sessionCount,
-                        )
-                        toast(
-                            resources.getString(
-                                R.string.backup_restore_success,
-                                tasksText,
-                                sessionsText,
-                            )
-                        )
+                BackupManager.inspect(context, uri).fold(
+                    onSuccess = { preview ->
+                        if (isTimerBusy()) {
+                            toast(resources.getString(R.string.backup_error_timer_active))
+                        } else {
+                            pendingImport = PendingImport(uri = uri, preview = preview)
+                        }
                     },
                     onFailure = {
                         toast(it.message ?: resources.getString(R.string.backup_restore_failed))
                     },
                 )
             } finally {
-                busy = false
+                busyAction = null
+            }
+        }
+    }
+
+    fun runImport(uri: Uri) {
+        if (busy) return
+        if (isTimerBusy()) {
+            toast(resources.getString(R.string.backup_error_timer_active))
+            return
+        }
+        busyAction = BackupBusyAction.RESTORING
+        scope.launch {
+            try {
+                BackupManager.import(context, uri).fold(
+                    onSuccess = { summary ->
+                        if (summary.hasNotices) {
+                            restoreNotice = summary
+                        } else {
+                            val currentRes = context.appLocalizedContext().resources
+                            val tasksText = currentRes.getQuantityString(
+                                R.plurals.backup_task_count,
+                                summary.taskCount,
+                                summary.taskCount,
+                            )
+                            val sessionsText = currentRes.getQuantityString(
+                                R.plurals.backup_session_count,
+                                summary.sessionCount,
+                                summary.sessionCount,
+                            )
+                            val msgRes = if (summary.settingsRestored) {
+                                R.string.backup_restore_success_with_settings
+                            } else {
+                                R.string.backup_restore_success
+                            }
+                            toast(currentRes.getString(msgRes, tasksText, sessionsText))
+                        }
+                    },
+                    onFailure = {
+                        toast(it.message ?: resources.getString(R.string.backup_restore_failed))
+                    },
+                )
+            } finally {
+                busyAction = null
             }
         }
     }
@@ -152,7 +205,7 @@ fun BackupScreen(onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) pendingImportUri = uri
+        if (uri != null) runInspect(uri)
     }
 
     PageScaffold(title = stringResource(R.string.backup_title), onBack = onBack) {
@@ -161,13 +214,13 @@ fun BackupScreen(onBack: () -> Unit) {
             Card(modifier = Modifier.nextCard().fillMaxWidth()) {
                 ArrowPreference(
                     title = stringResource(R.string.backup_export_title),
-                    summary = if (busy) {
+                    summary = if (busyAction == BackupBusyAction.EXPORTING) {
                         stringResource(R.string.backup_export_busy)
                     } else {
                         stringResource(R.string.backup_export_summary)
                     },
                     enabled = !busy,
-                    endActions = if (busy) {
+                    endActions = if (busyAction == BackupBusyAction.EXPORTING) {
                         { BusyIndicator() }
                     } else {
                         {}
@@ -182,21 +235,28 @@ fun BackupScreen(onBack: () -> Unit) {
         item(key = "restore") {
             SmallTitle(stringResource(R.string.backup_section_restore))
             Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                val restoreBusy = busyAction == BackupBusyAction.INSPECTING ||
+                    busyAction == BackupBusyAction.RESTORING
                 ArrowPreference(
                     title = stringResource(R.string.backup_restore_title),
-                    summary = if (busy) {
-                        stringResource(R.string.backup_restore_busy)
-                    } else {
-                        stringResource(R.string.backup_restore_summary)
+                    summary = when (busyAction) {
+                        BackupBusyAction.INSPECTING -> stringResource(R.string.backup_inspect_busy)
+                        BackupBusyAction.RESTORING -> stringResource(R.string.backup_restore_busy)
+                        else -> stringResource(R.string.backup_restore_summary)
                     },
                     enabled = !busy,
-                    endActions = if (busy) {
+                    endActions = if (restoreBusy) {
                         { BusyIndicator() }
                     } else {
                         {}
                     },
                     onClick = {
-                        if (!busy) importLauncher.launch(IMPORT_MIME_TYPES)
+                        if (busy) return@ArrowPreference
+                        if (isTimerBusy()) {
+                            toast(resources.getString(R.string.backup_error_timer_active))
+                        } else {
+                            importLauncher.launch(IMPORT_MIME_TYPES)
+                        }
                     },
                 )
             }
@@ -214,22 +274,43 @@ fun BackupScreen(onBack: () -> Unit) {
                     BackupHint(stringResource(R.string.backup_hint_1))
                     BackupHint(stringResource(R.string.backup_hint_2))
                     BackupHint(stringResource(R.string.backup_hint_3))
+                    BackupHint(stringResource(R.string.backup_hint_4))
                 }
             }
         }
     }
 
-    val importUri = pendingImportUri
-    if (importUri != null) {
-        ImportConfirmDialog(
-            onDismiss = { pendingImportUri = null },
+    val pending = pendingImport
+    if (pending != null) {
+        ImportPreviewDialog(
+            preview = pending.preview,
+            onDismiss = { pendingImport = null },
             onConfirm = {
-                pendingImportUri = null
-                runImport(importUri)
+                pendingImport = null
+                runImport(pending.uri)
             },
         )
     }
+
+    val notice = restoreNotice
+    if (notice != null) {
+        RestoreResultDialog(
+            summary = notice,
+            onDismiss = { restoreNotice = null },
+        )
+    }
 }
+
+private enum class BackupBusyAction {
+    EXPORTING,
+    INSPECTING,
+    RESTORING,
+}
+
+private data class PendingImport(
+    val uri: Uri,
+    val preview: BackupPreview,
+)
 
 /** 行尾的小转圈，放在 [ArrowPreference] 的 endActions 里。 */
 @Composable
@@ -251,38 +332,202 @@ private fun BackupHint(text: String) {
 }
 
 /**
- * 恢复前的二次确认。
+ * 恢复前的备份预览与二次确认弹窗。
  *
  * 复用任务页里 `TaskDeleteDialog` 的写法：`OverlayDialog` 由根 Scaffold 托管
  * （`PageScaffold` 的 `popupHost = {}`），所以这一页不需要自己挂弹窗宿主。
  */
 @Composable
-private fun ImportConfirmDialog(
+private fun ImportPreviewDialog(
+    preview: BackupPreview,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    val fallbackLocale = LocalLocale.current.platformLocale
+    val locale = configuration.locales.get(0) ?: fallbackLocale
+    val createdAtText = if (preview.createdAt > 0L) {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+            .format(Date(preview.createdAt))
+    } else {
+        stringResource(R.string.backup_preview_created_at_unknown)
+    }
+    val versionText = if (preview.appVersion != null) {
+        stringResource(
+            R.string.backup_preview_version_with_app,
+            preview.schemaVersion,
+            preview.appVersion,
+        )
+    } else {
+        stringResource(R.string.backup_preview_version_value, preview.schemaVersion)
+    }
+    val tasksText = resources.getQuantityString(
+        R.plurals.backup_task_count,
+        preview.taskCount,
+        preview.taskCount,
+    )
+    val sessionsText = resources.getQuantityString(
+        R.plurals.backup_session_count,
+        preview.sessionCount,
+        preview.sessionCount,
+    )
+    val settingsText = if (preview.includesSettings) {
+        stringResource(R.string.backup_preview_settings_included)
+    } else {
+        stringResource(R.string.backup_preview_settings_excluded)
+    }
+
     OverlayDialog(
         show = true,
         title = stringResource(R.string.backup_confirm_title),
-        summary = stringResource(R.string.backup_confirm_summary),
         onDismissRequest = onDismiss,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            TextButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PreviewRow(
+                    label = stringResource(R.string.backup_preview_created_at),
+                    value = createdAtText,
+                )
+                PreviewRow(
+                    label = stringResource(R.string.backup_preview_version),
+                    value = versionText,
+                )
+                PreviewRow(
+                    label = stringResource(R.string.backup_preview_tasks),
+                    value = tasksText,
+                )
+                PreviewRow(
+                    label = stringResource(R.string.backup_preview_sessions),
+                    value = sessionsText,
+                )
+                PreviewRow(
+                    label = stringResource(R.string.backup_preview_settings),
+                    value = settingsText,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = stringResource(R.string.backup_confirm_summary),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = onConfirm,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_continue),
+                        style = MiuixTheme.textStyles.button,
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewRow(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+        )
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+/**
+ * 恢复完成但包含降级或部分失败说明时的结果弹窗。
+ */
+@Composable
+private fun RestoreResultDialog(
+    summary: RestoreSummary,
+    onDismiss: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val tasksText = resources.getQuantityString(
+        R.plurals.backup_task_count,
+        summary.taskCount,
+        summary.taskCount,
+    )
+    val sessionsText = resources.getQuantityString(
+        R.plurals.backup_session_count,
+        summary.sessionCount,
+        summary.sessionCount,
+    )
+    val headline = if (summary.settingsFailed) {
+        stringResource(R.string.backup_restore_partial_settings_failed)
+    } else if (summary.settingsRestored) {
+        stringResource(R.string.backup_restore_success_with_settings, tasksText, sessionsText)
+    } else {
+        stringResource(R.string.backup_restore_success, tasksText, sessionsText)
+    }
+
+    OverlayDialog(
+        show = true,
+        title = stringResource(R.string.backup_restore_notice_title),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = headline,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground,
+            )
+            if (summary.ringtoneFallbackUsed) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.backup_restore_notice_ringtone_fallback),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                )
+            }
+            if (summary.dndPermissionNeeded) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.backup_restore_notice_dnd_permission),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = onConfirm,
+                onClick = onDismiss,
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = stringResource(R.string.action_continue),
+                    text = stringResource(R.string.action_ok),
                     style = MiuixTheme.textStyles.button,
                     color = MiuixTheme.colorScheme.onPrimary,
                 )

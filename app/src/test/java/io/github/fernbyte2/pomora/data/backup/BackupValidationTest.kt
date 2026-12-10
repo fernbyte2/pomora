@@ -4,7 +4,12 @@ import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
 import io.github.fernbyte2.pomora.data.model.SessionStatus
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.settings.AppLanguage
+import io.github.fernbyte2.pomora.settings.AppSettings
+import io.github.fernbyte2.pomora.theme.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -13,11 +18,33 @@ import java.io.ByteArrayInputStream
 
 class BackupValidationTest {
 
+    private fun sampleSettings() = BackupSettingsSnapshot(
+        themeMode = ThemeMode.Dark.name,
+        workMinutes = 40,
+        shortBreakMinutes = 8,
+        longBreakMinutes = 20,
+        longBreakInterval = 3,
+        dailyGoalMinutes = 240,
+        ringEnabled = false,
+        vibrateEnabled = true,
+        ringtoneUri = "content://media/internal/audio/media/42",
+        ringVolume = 85,
+        languageTag = AppLanguage.English.tag,
+        autoStartNext = true,
+        headphoneMode = true,
+        dndEnabled = true,
+        simplifiedProgress = true,
+        vibrationOnMillis = 800L,
+        vibrationOffMillis = 400L,
+        vibrationAmplitude = 180,
+    )
+
     private fun validPayload() = BackupPayload(
-        schemaVersion = BackupManager.SCHEMA_VERSION,
+        schemaVersion = BackupCodec.SCHEMA_VERSION,
+        appVersion = "1.2.0",
         createdAt = 1_700_000_000_000L,
         tasks = listOf(
-            Task(id = 1L, title = "写文档", description = "v1.0.2", completedPomodoros = 2),
+            Task(id = 1L, title = "写文档", description = "v1.2.0", completedPomodoros = 2),
         ),
         sessions = listOf(
             PomoraSession(
@@ -39,55 +66,207 @@ class BackupValidationTest {
                 phase = SessionPhase.BREAK,
             ),
         ),
+        settings = sampleSettings(),
     )
 
     @Test
-    fun encodeAndDecode_validSchema1Payload_roundTripsCleanly() {
+    fun encodeAndDecode_validSchema2Payload_roundTripsCleanly() {
         val original = validPayload()
-        val encoded = BackupManager.encodePayload(original)
-        val decoded = BackupManager.decodeAndValidate(encoded).getOrThrow()
+        val encoded = BackupCodec.encodePayload(original)
+        val decoded = BackupCodec.decodeAndValidate(encoded).getOrThrow()
 
         assertEquals(original, decoded)
+
+        val preview = BackupCodec.toPreview(decoded)
+        assertEquals(2, preview.schemaVersion)
+        assertEquals("1.2.0", preview.appVersion)
+        assertEquals(1_700_000_000_000L, preview.createdAt)
+        assertEquals(1, preview.taskCount)
+        assertEquals(2, preview.sessionCount)
+        assertTrue(preview.includesSettings)
+    }
+
+    /**
+     * 读取固化的真实 v1.0.2 导出样本（无 `settings`、无 `appVersion`、无 `completionKey`），
+     * 守住 schema v1 向下兼容性。
+     */
+    @Test
+    fun decode_realV1Fixture_deserializesLosslesslyAndExcludesSettings() {
+        val fixtureStream = requireNotNull(
+            javaClass.classLoader?.getResourceAsStream("backup_v1_fixture.json")
+        ) { "Missing test resource backup_v1_fixture.json" }
+        val text = fixtureStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+        val payload = BackupCodec.decodeAndValidate(text).getOrThrow()
+        val preview = BackupCodec.toPreview(payload)
+
+        assertEquals(1, payload.schemaVersion)
+        assertNull(payload.appVersion)
+        assertNull(payload.settings)
+        assertEquals(2, payload.tasks.size)
+        assertEquals(3, payload.sessions.size)
+        assertTrue(payload.sessions.all { it.completionKey == null })
+        assertEquals("LegacyTaskA", payload.tasks.first { it.id == 1L }.title)
+        assertEquals(3, payload.tasks.first { it.id == 1L }.completedPomodoros)
+
+        assertEquals(1, preview.schemaVersion)
+        assertNull(preview.appVersion)
+        assertEquals(2, preview.taskCount)
+        assertEquals(3, preview.sessionCount)
+        assertFalse(preview.includesSettings)
+    }
+
+    @Test
+    fun decode_schema2WithInvalidNumbersAndUnknownEnums_sanitizesToSafeBounds() {
+        val tamperedJson = """
+            {
+              "schemaVersion": 2,
+              "appVersion": " 1.2.0 ",
+              "createdAt": 1700000000000,
+              "tasks": [],
+              "sessions": [],
+              "settings": {
+                "themeMode": "NEON",
+                "workMinutes": -5,
+                "shortBreakMinutes": 999,
+                "longBreakMinutes": 0,
+                "longBreakInterval": 99,
+                "dailyGoalMinutes": -100,
+                "ringEnabled": true,
+                "vibrateEnabled": false,
+                "ringtoneUri": "   ",
+                "ringVolume": 500,
+                "languageTag": "fr-FR",
+                "autoStartNext": true,
+                "headphoneMode": false,
+                "dndEnabled": true,
+                "simplifiedProgress": true,
+                "vibrationOnMillis": 1,
+                "vibrationOffMillis": 999999,
+                "vibrationAmplitude": 1
+              }
+            }
+        """.trimIndent()
+
+        val payload = BackupCodec.decodeAndValidate(tamperedJson).getOrThrow()
+        val s = payload.settings
+        assertNotNull(s)
+        s!!
+
+        assertEquals("1.2.0", payload.appVersion)
+        assertEquals(ThemeMode.System.name, s.themeMode)
+        assertEquals(AppSettings.MIN_WORK_MINUTES, s.workMinutes)
+        assertEquals(AppSettings.MAX_SHORT_BREAK_MINUTES, s.shortBreakMinutes)
+        assertEquals(AppSettings.MIN_LONG_BREAK_MINUTES, s.longBreakMinutes)
+        assertEquals(AppSettings.MAX_LONG_BREAK_INTERVAL, s.longBreakInterval)
+        assertEquals(0, s.dailyGoalMinutes)
+        assertNull(s.ringtoneUri)
+        assertEquals(AppSettings.MAX_RING_VOLUME, s.ringVolume)
+        assertEquals(AppLanguage.System.tag, s.languageTag)
+        assertEquals(AppSettings.MIN_VIBRATION_MILLIS, s.vibrationOnMillis)
+        assertEquals(AppSettings.MAX_VIBRATION_MILLIS, s.vibrationOffMillis)
+        assertEquals(AppSettings.MIN_VIBRATION_AMPLITUDE, s.vibrationAmplitude)
+
+        // 哨兵值 -1 保持不变；越界负值与超大值按范围钳位。
+        assertEquals(
+            AppSettings.VIBRATION_AMPLITUDE_SYSTEM,
+            AppSettings.clampVibrationAmplitude(AppSettings.VIBRATION_AMPLITUDE_SYSTEM),
+        )
+        assertEquals(AppSettings.MIN_VIBRATION_AMPLITUDE, AppSettings.clampVibrationAmplitude(-50))
+        assertEquals(AppSettings.MAX_VIBRATION_AMPLITUDE, AppSettings.clampVibrationAmplitude(300))
+    }
+
+    @Test
+    fun decode_schema2WithUnknownFutureFields_ignoresGracefully() {
+        val futureExtraFieldsJson = """
+            {
+              "schemaVersion": 2,
+              "appVersion": "1.2.0",
+              "createdAt": 1700000000000,
+              "tasks": [],
+              "sessions": [],
+              "timerPlans": [
+                { "name": "Exam", "workMinutes": 50 }
+              ],
+              "settings": {
+                "themeMode": "Light",
+                "workMinutes": 30,
+                "futureFlag": true
+              }
+            }
+        """.trimIndent()
+
+        val payload = BackupCodec.decodeAndValidate(futureExtraFieldsJson).getOrThrow()
+        assertEquals(ThemeMode.Light.name, payload.settings?.themeMode)
+        assertEquals(30, payload.settings?.workMinutes)
+        assertEquals(AppSettings.DEFAULT_SHORT_BREAK_MINUTES, payload.settings?.shortBreakMinutes)
     }
 
     @Test
     fun decode_emptyOrTruncatedJson_failsWithInvalidFormat() {
         for (bad in listOf("", "   ", "{", "{\"schemaVersion\": 1")) {
-            val result = BackupManager.decodeAndValidate(bad)
+            val result = BackupCodec.decodeAndValidate(bad)
             assertTrue(result.isFailure)
             val err = (result.exceptionOrNull() as BackupValidationException).error
-            assertEquals(BackupManager.ValidationError.INVALID_FORMAT, err)
+            assertEquals(BackupValidationError.INVALID_FORMAT, err)
         }
     }
 
     @Test
     fun validate_newerSchemaVersion_failsWithNewerVersion() {
-        val error = BackupManager.validatePayload(
-            validPayload().copy(schemaVersion = BackupManager.SCHEMA_VERSION + 1)
+        val error = BackupCodec.validatePayload(
+            validPayload().copy(schemaVersion = BackupCodec.SCHEMA_VERSION + 1)
         )
-        assertEquals(BackupManager.ValidationError.NEWER_VERSION, error)
+        assertEquals(BackupValidationError.NEWER_VERSION, error)
+
+        val v3Json = """
+            {
+              "schemaVersion": 3,
+              "createdAt": 1700000000000,
+              "tasks": [],
+              "sessions": []
+            }
+        """.trimIndent()
+        val result = BackupCodec.decodeAndValidate(v3Json)
+        assertTrue(result.isFailure)
+        assertEquals(
+            BackupValidationError.NEWER_VERSION,
+            (result.exceptionOrNull() as BackupValidationException).error,
+        )
+    }
+
+    @Test
+    fun validate_zeroOrNegativeSchemaVersion_failsWithInvalidFormat() {
+        assertEquals(
+            BackupValidationError.INVALID_FORMAT,
+            BackupCodec.validatePayload(validPayload().copy(schemaVersion = 0)),
+        )
+        assertEquals(
+            BackupValidationError.INVALID_FORMAT,
+            BackupCodec.validatePayload(validPayload().copy(schemaVersion = -1)),
+        )
     }
 
     @Test
     fun validate_invalidOrDuplicateIds_areRejected() {
         val zeroTask = validPayload().copy(tasks = listOf(Task(id = 0L, title = "x")), sessions = emptyList())
-        assertEquals(BackupManager.ValidationError.INVALID_TASK_ID, BackupManager.validatePayload(zeroTask))
+        assertEquals(BackupValidationError.INVALID_TASK_ID, BackupCodec.validatePayload(zeroTask))
 
         val dupTasks = validPayload().copy(
             tasks = listOf(Task(id = 1L, title = "a"), Task(id = 1L, title = "b")),
             sessions = emptyList(),
         )
-        assertEquals(BackupManager.ValidationError.DUPLICATE_TASK_ID, BackupManager.validatePayload(dupTasks))
+        assertEquals(BackupValidationError.DUPLICATE_TASK_ID, BackupCodec.validatePayload(dupTasks))
 
         val zeroSession = validPayload().copy(
             sessions = listOf(PomoraSession(id = 0L, taskId = 1L)),
         )
-        assertEquals(BackupManager.ValidationError.INVALID_SESSION_ID, BackupManager.validatePayload(zeroSession))
+        assertEquals(BackupValidationError.INVALID_SESSION_ID, BackupCodec.validatePayload(zeroSession))
 
         val dupSessions = validPayload().copy(
             sessions = listOf(PomoraSession(id = 5L, taskId = 1L), PomoraSession(id = 5L, taskId = 1L)),
         )
-        assertEquals(BackupManager.ValidationError.DUPLICATE_SESSION_ID, BackupManager.validatePayload(dupSessions))
+        assertEquals(BackupValidationError.DUPLICATE_SESSION_ID, BackupCodec.validatePayload(dupSessions))
     }
 
     @Test
@@ -95,19 +274,19 @@ class BackupValidationTest {
         val dangling = validPayload().copy(
             sessions = listOf(PomoraSession(id = 10L, taskId = 999L)),
         )
-        assertEquals(BackupManager.ValidationError.MISSING_TASK_REF, BackupManager.validatePayload(dangling))
+        assertEquals(BackupValidationError.MISSING_TASK_REF, BackupCodec.validatePayload(dangling))
     }
 
     @Test
     fun readBoundedText_rejectsOversizedInput() {
         val bytes = ByteArray(128) { 'a'.code.toByte() }
-        assertEquals(128, BackupManager.readBoundedText(ByteArrayInputStream(bytes), maxBytes = 128).length)
+        assertEquals(128, BackupCodec.readBoundedText(ByteArrayInputStream(bytes), maxBytes = 128).length)
 
         try {
-            BackupManager.readBoundedText(ByteArrayInputStream(bytes), maxBytes = 64)
+            BackupCodec.readBoundedText(ByteArrayInputStream(bytes), maxBytes = 64)
             fail("Expected BackupValidationException for oversized input")
         } catch (e: BackupValidationException) {
-            assertEquals(BackupManager.ValidationError.FILE_TOO_LARGE, e.error)
+            assertEquals(BackupValidationError.FILE_TOO_LARGE, e.error)
         }
     }
 
@@ -115,12 +294,10 @@ class BackupValidationTest {
      * v1.0.x 导出的备份里根本没有 `completionKey` 这个字段。
      *
      * 这条用例直接喂一段「缺字段」的真实格式 JSON：如果哪天有人给 `PomoraSession.completionKey`
-     * 去掉了默认值，老用户导入自己的旧备份就会当场失败 —— 这是升级到 v1.1.0 时最该守住的一条兼容性。
+     * 去掉了默认值，老用户导入自己的旧备份就会当场失败 —— 这是升级到 v1.1.0+ 时最该守住的一条兼容性。
      */
     @Test
     fun decode_v1BackupWithoutCompletionKey_stillDeserializesLosslessly() {
-        // 键名与 BackupManager 的 kotlinx 序列化一致（属性名，而非 Room 列名），
-        // 唯一区别就是整份文件里没有 completionKey。
         val legacyJson = """
             {
               "schemaVersion": 1,
@@ -142,11 +319,12 @@ class BackupValidationTest {
             }
         """.trimIndent()
 
-        val payload = BackupManager.decodeAndValidate(legacyJson).getOrThrow()
+        val payload = BackupCodec.decodeAndValidate(legacyJson).getOrThrow()
 
         assertEquals(1, payload.sessions.size)
         assertNull(payload.sessions.first().completionKey)
         assertEquals(3, payload.tasks.first().completedPomodoros)
+        assertNull(payload.settings)
     }
 
     /** 手改过的备份里出现重复幂等键时，必须在导入前拦下，而不是撞唯一索引整笔回滚。 */
@@ -160,8 +338,8 @@ class BackupValidationTest {
         )
 
         assertEquals(
-            BackupManager.ValidationError.DUPLICATE_COMPLETION_KEY,
-            BackupManager.validatePayload(duplicated),
+            BackupValidationError.DUPLICATE_COMPLETION_KEY,
+            BackupCodec.validatePayload(duplicated),
         )
     }
 
@@ -176,7 +354,7 @@ class BackupValidationTest {
             ),
         )
 
-        assertNull(BackupManager.validatePayload(legacy))
+        assertNull(BackupCodec.validatePayload(legacy))
     }
 
     /** 非空且互不相同的幂等键必须放行，否则新版本导出的备份自己都导不回去。 */
@@ -189,6 +367,6 @@ class BackupValidationTest {
             ),
         )
 
-        assertNull(BackupManager.validatePayload(fresh))
+        assertNull(BackupCodec.validatePayload(fresh))
     }
 }

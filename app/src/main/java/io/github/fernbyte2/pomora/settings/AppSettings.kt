@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.fernbyte2.pomora.data.backup.BackupSettingsSnapshot
 import io.github.fernbyte2.pomora.theme.ThemeMode
 import io.github.fernbyte2.pomora.util.TimerConfig
 import kotlinx.coroutines.flow.Flow
@@ -92,22 +93,26 @@ class AppSettings(private val context: Context) {
     }
 
     private fun parseTimerConfig(prefs: Preferences): TimerConfig = TimerConfig(
-        workMillis = (prefs[workMinutesKey] ?: 25).coerceIn(1, 180) * 60_000L,
-        shortBreakMillis = (prefs[shortBreakMinutesKey] ?: 5).coerceIn(1, 60) * 60_000L,
-        longBreakMillis = (prefs[longBreakMinutesKey] ?: 15).coerceIn(1, 90) * 60_000L,
-        longBreakInterval = (prefs[longBreakIntervalKey] ?: 4).coerceIn(2, 12)
+        workMillis = clampWorkMinutes(prefs[workMinutesKey] ?: DEFAULT_WORK_MINUTES) * 60_000L,
+        shortBreakMillis = clampShortBreakMinutes(
+            prefs[shortBreakMinutesKey] ?: DEFAULT_SHORT_BREAK_MINUTES
+        ) * 60_000L,
+        longBreakMillis = clampLongBreakMinutes(
+            prefs[longBreakMinutesKey] ?: DEFAULT_LONG_BREAK_MINUTES
+        ) * 60_000L,
+        longBreakInterval = clampLongBreakInterval(
+            prefs[longBreakIntervalKey] ?: DEFAULT_LONG_BREAK_INTERVAL
+        ),
     )
 
     private fun parseDailyGoal(raw: Int?): Int =
-        (raw ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(0, MAX_DAILY_GOAL_MINUTES)
+        clampDailyGoalMinutes(raw ?: DEFAULT_DAILY_GOAL_MINUTES)
 
     private fun parseVibrationMillis(raw: Long?, fallback: Long): Long =
-        (raw ?: fallback).coerceIn(MIN_VIBRATION_MILLIS, MAX_VIBRATION_MILLIS)
+        clampVibrationMillis(raw ?: fallback)
 
-    private fun parseVibrationAmplitude(raw: Int?): Int {
-        val value = raw ?: VIBRATION_AMPLITUDE_SYSTEM
-        return if (value == VIBRATION_AMPLITUDE_SYSTEM) value else value.coerceIn(2, 255)
-    }
+    private fun parseVibrationAmplitude(raw: Int?): Int =
+        clampVibrationAmplitude(raw ?: VIBRATION_AMPLITUDE_SYSTEM)
 
     /** 开发者模式开关。 */
     val developerMode: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
@@ -316,13 +321,60 @@ class AppSettings(private val context: Context) {
         context.settingsDataStore.edit { it[languageKey] = language.tag }
     }
 
-    private fun parseLanguage(value: String?): AppLanguage =
-        AppLanguage.entries.firstOrNull { it.tag == value } ?: AppLanguage.System
-
-    private fun parseThemeMode(value: String?): ThemeMode =
-        runCatching { value?.let { ThemeMode.valueOf(it) } }.getOrNull() ?: ThemeMode.System
+    /**
+     * 在单次 DataStore 事务中批量恢复用户偏好设置（保证 DataStore 内部原子性）。
+     *
+     * 所有数值与枚举字段均经过 [sanitizeBackupSnapshot] 钳位/回退；
+     * 本机调试项（`developerMode`、`loggingEnabled`）保持不变。
+     */
+    internal suspend fun applyBackupSnapshot(
+        backup: BackupSettingsSnapshot,
+    ): BackupSettingsSnapshot {
+        val sanitized = sanitizeBackupSnapshot(backup)
+        context.settingsDataStore.edit { prefs ->
+            prefs[themeModeKey] = sanitized.themeMode
+            prefs[workMinutesKey] = sanitized.workMinutes
+            prefs[shortBreakMinutesKey] = sanitized.shortBreakMinutes
+            prefs[longBreakMinutesKey] = sanitized.longBreakMinutes
+            prefs[longBreakIntervalKey] = sanitized.longBreakInterval
+            prefs[dailyGoalMinutesKey] = sanitized.dailyGoalMinutes
+            prefs[ringEnabledKey] = sanitized.ringEnabled
+            prefs[vibrateEnabledKey] = sanitized.vibrateEnabled
+            if (sanitized.ringtoneUri == null) {
+                prefs.remove(ringtoneUriKey)
+            } else {
+                prefs[ringtoneUriKey] = sanitized.ringtoneUri
+            }
+            prefs[ringVolumeKey] = sanitized.ringVolume
+            prefs[languageKey] = sanitized.languageTag
+            prefs[autoStartNextKey] = sanitized.autoStartNext
+            prefs[headphoneModeKey] = sanitized.headphoneMode
+            prefs[dndEnabledKey] = sanitized.dndEnabled
+            prefs[simplifiedProgressKey] = sanitized.simplifiedProgress
+            prefs[vibrationOnMillisKey] = sanitized.vibrationOnMillis
+            prefs[vibrationOffMillisKey] = sanitized.vibrationOffMillis
+            prefs[vibrationAmplitudeKey] = sanitized.vibrationAmplitude
+        }
+        return sanitized
+    }
 
     companion object {
+        const val DEFAULT_WORK_MINUTES = 25
+        const val MIN_WORK_MINUTES = 1
+        const val MAX_WORK_MINUTES = 180
+
+        const val DEFAULT_SHORT_BREAK_MINUTES = 5
+        const val MIN_SHORT_BREAK_MINUTES = 1
+        const val MAX_SHORT_BREAK_MINUTES = 60
+
+        const val DEFAULT_LONG_BREAK_MINUTES = 15
+        const val MIN_LONG_BREAK_MINUTES = 1
+        const val MAX_LONG_BREAK_MINUTES = 90
+
+        const val DEFAULT_LONG_BREAK_INTERVAL = 4
+        const val MIN_LONG_BREAK_INTERVAL = 2
+        const val MAX_LONG_BREAK_INTERVAL = 12
+
         /** 每日目标默认 8 个番茄 × 25 分钟。 */
         const val DEFAULT_DAILY_GOAL_MINUTES = 200
 
@@ -346,6 +398,97 @@ class AppSettings(private val context: Context) {
 
         /** 交给系统决定振动强度（Android 的 `DEFAULT_AMPLITUDE` 哨兵值）。 */
         const val VIBRATION_AMPLITUDE_SYSTEM = -1
+
+        const val MIN_VIBRATION_AMPLITUDE = 2
+        const val MAX_VIBRATION_AMPLITUDE = 255
+
+        internal fun parseLanguage(value: String?): AppLanguage =
+            AppLanguage.entries.firstOrNull { it.tag == value } ?: AppLanguage.System
+
+        internal fun parseThemeMode(value: String?): ThemeMode =
+            runCatching { value?.let { ThemeMode.valueOf(it) } }.getOrNull() ?: ThemeMode.System
+
+        internal fun clampWorkMinutes(minutes: Int): Int =
+            minutes.coerceIn(MIN_WORK_MINUTES, MAX_WORK_MINUTES)
+
+        internal fun clampShortBreakMinutes(minutes: Int): Int =
+            minutes.coerceIn(MIN_SHORT_BREAK_MINUTES, MAX_SHORT_BREAK_MINUTES)
+
+        internal fun clampLongBreakMinutes(minutes: Int): Int =
+            minutes.coerceIn(MIN_LONG_BREAK_MINUTES, MAX_LONG_BREAK_MINUTES)
+
+        internal fun clampLongBreakInterval(interval: Int): Int =
+            interval.coerceIn(MIN_LONG_BREAK_INTERVAL, MAX_LONG_BREAK_INTERVAL)
+
+        internal fun clampDailyGoalMinutes(minutes: Int): Int =
+            minutes.coerceIn(0, MAX_DAILY_GOAL_MINUTES)
+
+        internal fun clampRingVolume(volume: Int): Int =
+            volume.coerceIn(0, MAX_RING_VOLUME)
+
+        internal fun clampVibrationMillis(millis: Long): Long =
+            millis.coerceIn(MIN_VIBRATION_MILLIS, MAX_VIBRATION_MILLIS)
+
+        internal fun clampVibrationAmplitude(amplitude: Int): Int =
+            if (amplitude == VIBRATION_AMPLITUDE_SYSTEM) {
+                amplitude
+            } else {
+                amplitude.coerceIn(MIN_VIBRATION_AMPLITUDE, MAX_VIBRATION_AMPLITUDE)
+            }
+
+        /** 把当前 [AppSettingsSnapshot] 映射为可导出的 [BackupSettingsSnapshot]。 */
+        internal fun exportBackupSnapshot(snapshot: AppSettingsSnapshot): BackupSettingsSnapshot =
+            BackupSettingsSnapshot(
+                themeMode = snapshot.themeMode.name,
+                workMinutes = clampWorkMinutes((snapshot.timerConfig.workMillis / 60_000L).toInt()),
+                shortBreakMinutes = clampShortBreakMinutes(
+                    (snapshot.timerConfig.shortBreakMillis / 60_000L).toInt()
+                ),
+                longBreakMinutes = clampLongBreakMinutes(
+                    (snapshot.timerConfig.longBreakMillis / 60_000L).toInt()
+                ),
+                longBreakInterval = clampLongBreakInterval(snapshot.timerConfig.longBreakInterval),
+                dailyGoalMinutes = clampDailyGoalMinutes(snapshot.dailyGoalMinutes),
+                ringEnabled = snapshot.ringEnabled,
+                vibrateEnabled = snapshot.vibrateEnabled,
+                ringtoneUri = snapshot.ringtoneUri?.takeIf(String::isNotBlank),
+                ringVolume = clampRingVolume(snapshot.ringVolume),
+                languageTag = snapshot.language.tag,
+                autoStartNext = snapshot.autoStartNext,
+                headphoneMode = snapshot.headphoneMode,
+                dndEnabled = snapshot.dndEnabled,
+                simplifiedProgress = snapshot.simplifiedProgress,
+                vibrationOnMillis = clampVibrationMillis(snapshot.vibrationOnMillis),
+                vibrationOffMillis = clampVibrationMillis(snapshot.vibrationOffMillis),
+                vibrationAmplitude = clampVibrationAmplitude(snapshot.vibrationAmplitude),
+            )
+
+        /**
+         * 对备份里读出的设置做全量合法性钳位与枚举回退。
+         *
+         * 既用于反序列化阶段也用于写入 DataStore 前，保证任何手改过的 JSON 都不会注入非法设置值。
+         */
+        internal fun sanitizeBackupSnapshot(raw: BackupSettingsSnapshot): BackupSettingsSnapshot =
+            BackupSettingsSnapshot(
+                themeMode = parseThemeMode(raw.themeMode).name,
+                workMinutes = clampWorkMinutes(raw.workMinutes),
+                shortBreakMinutes = clampShortBreakMinutes(raw.shortBreakMinutes),
+                longBreakMinutes = clampLongBreakMinutes(raw.longBreakMinutes),
+                longBreakInterval = clampLongBreakInterval(raw.longBreakInterval),
+                dailyGoalMinutes = clampDailyGoalMinutes(raw.dailyGoalMinutes),
+                ringEnabled = raw.ringEnabled,
+                vibrateEnabled = raw.vibrateEnabled,
+                ringtoneUri = raw.ringtoneUri?.trim()?.takeIf(String::isNotEmpty),
+                ringVolume = clampRingVolume(raw.ringVolume),
+                languageTag = parseLanguage(raw.languageTag).tag,
+                autoStartNext = raw.autoStartNext,
+                headphoneMode = raw.headphoneMode,
+                dndEnabled = raw.dndEnabled,
+                simplifiedProgress = raw.simplifiedProgress,
+                vibrationOnMillis = clampVibrationMillis(raw.vibrationOnMillis),
+                vibrationOffMillis = clampVibrationMillis(raw.vibrationOffMillis),
+                vibrationAmplitude = clampVibrationAmplitude(raw.vibrationAmplitude),
+            )
     }
 }
 
