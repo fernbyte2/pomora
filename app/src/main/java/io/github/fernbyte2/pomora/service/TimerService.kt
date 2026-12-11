@@ -60,6 +60,30 @@ class TimerService : Service() {
                 }
             }
 
+            ACTION_TOGGLE -> {
+                val app = application as? PomoraApplication
+                Logger.i("Service", "从通知切换暂停/继续")
+                if (app != null) {
+                    app.timerController.toggleFromNotification {
+                        if (!isForegroundRunning) stopSelf(startId)
+                    }
+                } else {
+                    stopSelf(startId)
+                }
+            }
+
+            ACTION_SKIP -> {
+                val app = application as? PomoraApplication
+                Logger.i("Service", "从通知跳过当前阶段")
+                if (app != null) {
+                    app.timerController.skipFromNotification {
+                        if (!isForegroundRunning) stopSelf(startId)
+                    }
+                } else {
+                    stopSelf(startId)
+                }
+            }
+
             ACTION_STOP_ALARM -> {
                 // 通知栏的「停止闹钟」：走 Controller 的异步恢复入口，
                 // 即使进程已被回收或刚开机也能先恢复状态再按停，同时遵循「自动开始下一阶段」开关。
@@ -104,7 +128,8 @@ class TimerService : Service() {
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
         text = intent.getStringExtra(EXTRA_TEXT).orEmpty(),
         progressPercent = intent.getIntExtra(EXTRA_PROGRESS, 0),
-        alarmRinging = intent.getBooleanExtra(EXTRA_ALARM, false)
+        alarmRinging = intent.getBooleanExtra(EXTRA_ALARM, false),
+        isPaused = intent.getBooleanExtra(EXTRA_PAUSED, false),
     )
 
     companion object {
@@ -112,15 +137,20 @@ class TimerService : Service() {
         const val ACTION_UPDATE = "io.github.fernbyte2.pomora.timer.UPDATE"
         const val ACTION_STOP = "io.github.fernbyte2.pomora.timer.STOP"
         const val ACTION_STOP_ALARM = "io.github.fernbyte2.pomora.timer.STOP_ALARM"
+        const val ACTION_TOGGLE = "io.github.fernbyte2.pomora.timer.TOGGLE"
+        const val ACTION_SKIP = "io.github.fernbyte2.pomora.timer.SKIP"
 
         private const val CHANNEL_ID = "pomora_timer"
         private const val NOTIFICATION_ID = 1001
         private const val REQUEST_STOP_ALARM = 1002
+        private const val REQUEST_TOGGLE = 1003
+        private const val REQUEST_SKIP = 1004
 
         private const val EXTRA_TITLE = "extra_title"
         private const val EXTRA_TEXT = "extra_text"
         private const val EXTRA_PROGRESS = "extra_progress"
         private const val EXTRA_ALARM = "extra_alarm"
+        private const val EXTRA_PAUSED = "extra_paused"
 
         @Volatile
         var isForegroundRunning: Boolean = false
@@ -223,9 +253,9 @@ class TimerService : Service() {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
+            val res = context.appLocalizedContext().resources
             if (state.alarmRinging) {
-                val res = context.appLocalizedContext().resources
-                // 闹钟响着时不再画进度条，改成明确的「停止闹钟」按钮。
+                // 闹钟响着时不再画进度条，保留唯一的「停止闹钟」按钮，避免误触跳过。
                 builder.addAction(
                     0,
                     res.getString(R.string.notification_action_stop_alarm),
@@ -238,6 +268,31 @@ class TimerService : Service() {
                 )
             } else {
                 builder.setProgress(100, state.progressPercent, false)
+                val toggleLabel = if (state.isPaused) {
+                    res.getString(R.string.notification_action_resume)
+                } else {
+                    res.getString(R.string.notification_action_pause)
+                }
+                builder.addAction(
+                    0,
+                    toggleLabel,
+                    PendingIntent.getService(
+                        context,
+                        REQUEST_TOGGLE,
+                        Intent(context, TimerService::class.java).setAction(ACTION_TOGGLE),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+                builder.addAction(
+                    0,
+                    res.getString(R.string.notification_action_skip),
+                    PendingIntent.getService(
+                        context,
+                        REQUEST_SKIP,
+                        Intent(context, TimerService::class.java).setAction(ACTION_SKIP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
             }
 
             return builder.build()
@@ -266,6 +321,7 @@ class TimerService : Service() {
             putExtra(EXTRA_TEXT, state.text)
             putExtra(EXTRA_PROGRESS, state.progressPercent)
             putExtra(EXTRA_ALARM, state.alarmRinging)
+            putExtra(EXTRA_PAUSED, state.isPaused)
         }
     }
 }
@@ -275,5 +331,6 @@ data class TimerNotificationState(
     val title: String,
     val text: String,
     val progressPercent: Int,
-    val alarmRinging: Boolean = false
+    val alarmRinging: Boolean = false,
+    val isPaused: Boolean = false,
 )

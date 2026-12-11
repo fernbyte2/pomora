@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -47,6 +49,7 @@ import kotlin.math.roundToInt
 fun StatsScreen(
     isCurrent: () -> Boolean = { true },
     onOpenRange: (StatsRange) -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     viewModel: StatsViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -61,7 +64,15 @@ fun StatsScreen(
             .collect { viewModel.refreshIfNeeded() }
     }
 
-    PageScaffold(title = stringResource(R.string.stats_title)) {
+    PageScaffold(
+        title = stringResource(R.string.stats_title),
+        actions = {
+            TextButton(
+                text = stringResource(R.string.stats_action_history),
+                onClick = onOpenHistory,
+            )
+        },
+    ) {
         item(key = "today") {
             SmallTitle(stringResource(R.string.stats_today))
             Row(
@@ -144,24 +155,48 @@ fun StatsScreen(
             LifetimeCard(
                 totalFocusMinutes = state.totalFocusMinutes,
                 totalCount = state.totalCount,
+                onClick = onOpenHistory,
             )
         }
     }
 }
 
 @Composable
-private fun LifetimeCard(totalFocusMinutes: Int, totalCount: Int) {
-    Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+private fun LifetimeCard(
+    totalFocusMinutes: Int,
+    totalCount: Int,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.nextCard().fillMaxWidth(),
+        onClick = onClick,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
         ) {
-            Text(
-                text = stringResource(R.string.stats_lifetime_title),
-                style = MiuixTheme.textStyles.main,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_lifetime_title),
+                    style = MiuixTheme.textStyles.main,
+                    color = MiuixTheme.colorScheme.onSurfaceContainer,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.stats_action_history),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Icon(
+                    imageVector = MiuixIcons.ChevronForward,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -200,17 +235,19 @@ private fun RangeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, top = 20.dp, bottom = 16.dp),
+                .padding(start = 20.dp, top = 8.dp, bottom = 16.dp),
         ) {
+            val rangeTitle = stringResource(stats.range.cardTitleRes)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable(onClick = onClick)
                     .padding(end = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(stats.range.cardTitleRes),
+                    text = rangeTitle,
                     style = MiuixTheme.textStyles.main,
                     color = MiuixTheme.colorScheme.onSurfaceContainer,
                 )
@@ -226,7 +263,7 @@ private fun RangeCard(
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -250,6 +287,12 @@ private fun RangeCard(
             BarChart(
                 values = stats.focusBars,
                 labels = stats.localizedBarLabels(),
+                contentDescription = stringResource(
+                    R.string.stats_chart_bar_summary,
+                    rangeTitle,
+                    formatMinutesText(stats.focusMinutes),
+                    formatMinutesText(stats.averageFocusMinutes),
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = 20.dp)

@@ -51,6 +51,9 @@ internal data class BackupSettingsSnapshot(
     val vibrationOnMillis: Long = AppSettings.DEFAULT_VIBRATION_ON_MILLIS,
     val vibrationOffMillis: Long = AppSettings.DEFAULT_VIBRATION_OFF_MILLIS,
     val vibrationAmplitude: Int = AppSettings.VIBRATION_AMPLITUDE_SYSTEM,
+    /** v1.3.0 新增可选字段，旧 v2 备份缺省自动回退默认值，不升 schemaVersion。 */
+    val keepScreenOn: Boolean = false,
+    val blurEffectsEnabled: Boolean = true,
 )
 
 /**

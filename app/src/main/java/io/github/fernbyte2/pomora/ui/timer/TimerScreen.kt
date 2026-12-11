@@ -19,16 +19,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +45,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.data.model.Task
 import io.github.fernbyte2.pomora.timer.TimerUiState
 import io.github.fernbyte2.pomora.ui.navigation.LocalBottomBarInset
 import io.github.fernbyte2.pomora.ui.util.HmcStyleTokens
@@ -61,29 +72,54 @@ import io.github.fernbyte2.pomora.ui.util.isWideLayout
 import io.github.fernbyte2.pomora.util.TimerPhase
 import io.github.fernbyte2.pomora.util.TimerStatus
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 计时页：保留番茄红圆环、状态机与按钮语义，统一 Miuix 表面、16dp 信息卡片与底栏净空。
  */
 @Composable
-fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
+fun TimerScreen(
+    isCurrent: () -> Boolean = { true },
+    viewModel: TimerViewModel = viewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val autoStartNext by viewModel.autoStartNext.collectAsStateWithLifecycle()
+    val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val selectedTaskId by viewModel.selectedTaskId.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val view = LocalView.current
+    val currentProvider by rememberUpdatedState(isCurrent)
+    val isTimerPageVisible by remember { derivedStateOf { currentProvider() } }
+    val shouldKeepScreenOn = keepScreenOn && state.status == TimerStatus.RUNNING && isTimerPageVisible
     var requestedNotificationOnce by rememberSaveable { mutableStateOf(false) }
+    var showTaskPicker by rememberSaveable { mutableStateOf(false) }
+
+    // 仅在计时页可见且运行中设置 View 级 keepScreenOn：无需额外权限，暂停或切走自动释放。
+    DisposableEffect(view, shouldKeepScreenOn) {
+        view.keepScreenOn = shouldKeepScreenOn
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -135,6 +171,7 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
                 viewModel = viewModel,
                 onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
+                onOpenTaskPicker = { showTaskPicker = true },
             )
         } else {
             TimerScreenPortrait(
@@ -142,6 +179,7 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
                 viewModel = viewModel,
                 onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
+                onOpenTaskPicker = { showTaskPicker = true },
             )
         }
 
@@ -164,6 +202,22 @@ fun TimerScreen(viewModel: TimerViewModel = viewModel()) {
             )
         }
     }
+
+    if (showTaskPicker) {
+        TimerTaskPickerDialog(
+            tasks = tasks,
+            selectedTaskId = selectedTaskId,
+            onSelectTask = { task ->
+                viewModel.selectTask(task)
+                showTaskPicker = false
+            },
+            onCreateAndSelect = { title ->
+                viewModel.createAndSelectTask(title)
+                showTaskPicker = false
+            },
+            onDismiss = { showTaskPicker = false },
+        )
+    }
 }
 
 @Composable
@@ -172,6 +226,7 @@ private fun TimerScreenPortrait(
     viewModel: TimerViewModel,
     onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
+    onOpenTaskPicker: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -210,6 +265,7 @@ private fun TimerScreenPortrait(
 
             TimerSessionCard(
                 state = state,
+                onClick = onOpenTaskPicker,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -234,6 +290,7 @@ private fun TimerScreenWide(
     viewModel: TimerViewModel,
     onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
+    onOpenTaskPicker: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
 
@@ -284,6 +341,7 @@ private fun TimerScreenWide(
                 Spacer(Modifier.height(14.dp))
                 TimerSessionCard(
                     state = state,
+                    onClick = onOpenTaskPicker,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -303,10 +361,13 @@ private fun TimerScreenWide(
 
 /**
  * 本轮时间线与当前关联任务信息卡（16dp 圆角 Miuix Card，与其他一级页卡片材质统一）。
+ *
+ * 轻点卡片可直接切换、取消或快速新建关联任务，无需切换标签页。
  */
 @Composable
 private fun TimerSessionCard(
     state: TimerUiState,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -314,6 +375,7 @@ private fun TimerSessionCard(
         modifier = modifier,
         cornerRadius = HmcStyleTokens.CardCornerRadius,
         insideMargin = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        onClick = onClick,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -333,11 +395,167 @@ private fun TimerSessionCard(
                     text = state.upcomingText(),
                     style = MiuixTheme.textStyles.footnote1,
                     color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.size(4.dp))
+                Icon(
+                    imageVector = MiuixIcons.ChevronForward,
+                    contentDescription = stringResource(R.string.timer_task_picker_title),
+                    modifier = Modifier.size(16.dp),
+                    tint = colors.onSurfaceVariantActions,
                 )
             }
             if (state.roundPhases.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 RoundTimeline(state = state, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerTaskPickerDialog(
+    tasks: List<Task>,
+    selectedTaskId: Long?,
+    onSelectTask: (Task?) -> Unit,
+    onCreateAndSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var quickTitle by rememberSaveable { mutableStateOf("") }
+    val colors = MiuixTheme.colorScheme
+
+    OverlayDialog(
+        show = true,
+        title = stringResource(R.string.timer_task_picker_title),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TaskPickerRow(
+                title = stringResource(R.string.timer_no_task),
+                trailingText = null,
+                selected = selectedTaskId == null,
+                onClick = { onSelectTask(null) },
+            )
+
+            if (tasks.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(tasks, key = { it.id }) { task ->
+                        TaskPickerRow(
+                            title = task.title,
+                            trailingText = pluralStringResource(
+                                R.plurals.duration_pomodoros,
+                                task.completedPomodoros,
+                                task.completedPomodoros,
+                            ),
+                            selected = task.id == selectedTaskId,
+                            onClick = { onSelectTask(task) },
+                        )
+                    }
+                }
+            }
+
+            TextField(
+                value = quickTitle,
+                onValueChange = { quickTitle = it },
+                label = stringResource(R.string.timer_task_picker_quick_create_hint),
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { onCreateAndSelect(quickTitle) },
+                    enabled = quickTitle.isNotBlank(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.timer_task_picker_create_action),
+                        style = MiuixTheme.textStyles.button,
+                        color = if (quickTitle.isNotBlank()) {
+                            colors.onPrimary
+                        } else {
+                            colors.disabledOnPrimaryButton
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskPickerRow(
+    title: String,
+    trailingText: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val background = if (selected) {
+        colors.primary.copy(alpha = 0.12f)
+    } else {
+        colors.surfaceContainerHigh
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.main,
+            color = if (selected) colors.primary else colors.onSurfaceContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailingText != null) {
+            Text(
+                text = trailingText,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.primary.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.tasks_current_badge),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.primary,
+                )
             }
         }
     }
@@ -420,25 +638,33 @@ private fun TimerActions(
             onClick = onReset,
             enabled = state.status != TimerStatus.IDLE,
             cornerRadius = HmcStyleTokens.CardCornerRadius,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
         )
         Button(
             onClick = onPrimaryAction,
             colors = ButtonDefaults.buttonColorsPrimary(),
             cornerRadius = HmcStyleTokens.CardCornerRadius,
-            modifier = Modifier.weight(1.4f),
+            modifier = Modifier
+                .weight(1.4f)
+                .heightIn(min = 48.dp),
         ) {
             Text(
                 text = primaryActionLabel(state),
                 style = MiuixTheme.textStyles.button,
                 color = MiuixTheme.colorScheme.onPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         TextButton(
             text = stringResource(R.string.timer_action_skip),
             onClick = viewModel::skip,
             cornerRadius = HmcStyleTokens.CardCornerRadius,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
         )
     }
 }
@@ -456,10 +682,27 @@ private fun TimerRing(
     val colors = MiuixTheme.colorScheme
     val trackColor = colors.primary.copy(alpha = 0.12f)
     val progressColor = colors.primary
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-    val timeFontSize = (64f * ringSize.value / 300f).coerceIn(32f, 64f)
+    // 按圆环直径与系统字体缩放同步限幅，避免 1.3x / 1.5x 大字体下倒计时数字溢出圆环边界。
+    val baseFontSize = (64f * ringSize.value / 300f).coerceIn(32f, 64f)
+    val timeFontSize = (baseFontSize / fontScale).coerceIn(24f, baseFontSize)
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    val remainingSeconds = ceil(state.remainingMillis / 1000.0).toLong().coerceAtLeast(0L)
+    val ringDescription = stringResource(
+        R.string.timer_ring_content_description,
+        stringResource(state.phase.labelRes),
+        (remainingSeconds / 60).toInt(),
+        (remainingSeconds % 60).toInt(),
+        statusLabel(state),
+    )
+
+    Box(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = ringDescription
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokeWidth = 12.dp.toPx()
             val diameter = size.minDimension - strokeWidth

@@ -43,6 +43,10 @@ class AppSettings(private val context: Context) {
     private val vibrationOffMillisKey = longPreferencesKey("vibration_off_millis")
     private val vibrationAmplitudeKey = intPreferencesKey("vibration_amplitude")
 
+    // —— v1.3.0 新增 ——
+    private val keepScreenOnKey = booleanPreferencesKey("keep_screen_on")
+    private val blurEffectsEnabledKey = booleanPreferencesKey("blur_effects_enabled")
+
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
         parseThemeMode(prefs[themeModeKey])
     }
@@ -85,6 +89,8 @@ class AppSettings(private val context: Context) {
                 DEFAULT_VIBRATION_OFF_MILLIS
             ),
             vibrationAmplitude = parseVibrationAmplitude(prefs[vibrationAmplitudeKey]),
+            keepScreenOn = prefs[keepScreenOnKey] ?: false,
+            blurEffectsEnabled = prefs[blurEffectsEnabledKey] ?: true,
         )
     }
 
@@ -217,6 +223,24 @@ class AppSettings(private val context: Context) {
 
     suspend fun setAutoStartNext(enabled: Boolean) {
         context.settingsDataStore.edit { it[autoStartNextKey] = enabled }
+    }
+
+    /** 计时期间是否保持屏幕常亮（默认关；仅在计时页可见且运行中生效）。 */
+    val keepScreenOn: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
+        prefs[keepScreenOnKey] ?: false
+    }
+
+    suspend fun setKeepScreenOn(enabled: Boolean) {
+        context.settingsDataStore.edit { it[keepScreenOnKey] = enabled }
+    }
+
+    /** 是否启用毛玻璃与动态背景效果（默认开；仅 Android 13+ 生效）。 */
+    val blurEffectsEnabled: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
+        prefs[blurEffectsEnabledKey] ?: true
+    }
+
+    suspend fun setBlurEffectsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[blurEffectsEnabledKey] = enabled }
     }
 
     // —— 阶段 14：响铃与振动的进阶项 ——
@@ -354,6 +378,8 @@ class AppSettings(private val context: Context) {
             prefs[vibrationOnMillisKey] = sanitized.vibrationOnMillis
             prefs[vibrationOffMillisKey] = sanitized.vibrationOffMillis
             prefs[vibrationAmplitudeKey] = sanitized.vibrationAmplitude
+            prefs[keepScreenOnKey] = sanitized.keepScreenOn
+            prefs[blurEffectsEnabledKey] = sanitized.blurEffectsEnabled
         }
         return sanitized
     }
@@ -461,6 +487,8 @@ class AppSettings(private val context: Context) {
                 vibrationOnMillis = clampVibrationMillis(snapshot.vibrationOnMillis),
                 vibrationOffMillis = clampVibrationMillis(snapshot.vibrationOffMillis),
                 vibrationAmplitude = clampVibrationAmplitude(snapshot.vibrationAmplitude),
+                keepScreenOn = snapshot.keepScreenOn,
+                blurEffectsEnabled = snapshot.blurEffectsEnabled,
             )
 
         /**
@@ -488,6 +516,8 @@ class AppSettings(private val context: Context) {
                 vibrationOnMillis = clampVibrationMillis(raw.vibrationOnMillis),
                 vibrationOffMillis = clampVibrationMillis(raw.vibrationOffMillis),
                 vibrationAmplitude = clampVibrationAmplitude(raw.vibrationAmplitude),
+                keepScreenOn = raw.keepScreenOn,
+                blurEffectsEnabled = raw.blurEffectsEnabled,
             )
     }
 }
@@ -527,4 +557,6 @@ data class AppSettingsSnapshot(
     val vibrationOnMillis: Long,
     val vibrationOffMillis: Long,
     val vibrationAmplitude: Int,
+    val keepScreenOn: Boolean = false,
+    val blurEffectsEnabled: Boolean = true,
 )

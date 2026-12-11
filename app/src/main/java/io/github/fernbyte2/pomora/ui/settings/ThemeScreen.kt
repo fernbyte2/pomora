@@ -11,10 +11,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.theme.ThemeMode
+import io.github.fernbyte2.pomora.ui.glass.Glass
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.nextCard
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 
 /**
@@ -24,6 +26,7 @@ import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 fun ThemeScreen(onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as PomoraApplication
     val themeMode by app.themeMode.collectAsStateWithLifecycle()
+    val blurEffectsEnabled by app.blurEffectsEnabled.collectAsStateWithLifecycle()
     val resources = LocalResources.current
 
     PageScaffold(title = stringResource(R.string.theme_title), onBack = onBack) {
@@ -39,6 +42,15 @@ fun ThemeScreen(onBack: () -> Unit) {
                         app.setThemeMode(ThemeMode.entries[index])
                     },
                 )
+                // 仅 Android 13+（支持 RuntimeShader 模糊）显示开关，低版本默认即实色。
+                if (Glass.supportsBlur) {
+                    SwitchPreference(
+                        title = stringResource(R.string.theme_blur_effects_title),
+                        summary = stringResource(R.string.theme_blur_effects_summary),
+                        checked = blurEffectsEnabled,
+                        onCheckedChange = { app.setBlurEffectsEnabled(it) },
+                    )
+                }
             }
         }
     }

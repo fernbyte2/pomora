@@ -192,6 +192,7 @@ fun PomoraApp(
     val onOpenRange: (io.github.fernbyte2.pomora.ui.stats.StatsRange) -> Unit = remember(context) {
         { range -> context.openDetail(DetailDestination.StatsDetail, range) }
     }
+    val onOpenHistory = remember(context) { { context.openDetail(DetailDestination.SessionHistory) } }
     val onOpenTheme = remember(context) { { context.openDetail(DetailDestination.Theme) } }
     val onOpenTimer = remember(context) { { context.openDetail(DetailDestination.TimerSettings) } }
     val onOpenAlarm = remember(context) { { context.openDetail(DetailDestination.Alarm) } }
@@ -276,7 +277,9 @@ fun PomoraApp(
                             // 横向弹簧切页时仅平移硬件显示列表，避免每帧重录子页 Canvas / Card 绘制指令。
                             Box(modifier = Modifier.fillMaxSize().graphicsLayer {}) {
                                 when (pages[page]) {
-                                    TopLevelDestination.Timer -> TimerScreen()
+                                    TopLevelDestination.Timer -> TimerScreen(
+                                        isCurrent = { pagerState.currentPage == page },
+                                    )
                                     TopLevelDestination.Tasks -> TasksScreen()
                                     TopLevelDestination.Stats -> StatsScreen(
                                         // 等切页动画完全停稳再决定是否按需刷新，避免动画中途抢占主线程。
@@ -284,6 +287,7 @@ fun PomoraApp(
                                             pagerState.settledPage == page && !pagerState.isScrollInProgress
                                         },
                                         onOpenRange = onOpenRange,
+                                        onOpenHistory = onOpenHistory,
                                     )
                                     TopLevelDestination.Settings -> SettingsScreen(
                                         onOpenTheme = onOpenTheme,

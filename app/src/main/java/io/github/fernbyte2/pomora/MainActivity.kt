@@ -7,9 +7,11 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.theme.PomoraTheme
+import io.github.fernbyte2.pomora.ui.glass.LocalBlurEnabled
 import io.github.fernbyte2.pomora.util.ProvideAppLocale
 
 class MainActivity : ComponentActivity() {
@@ -36,9 +38,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by app.themeMode.collectAsStateWithLifecycle()
             val language by app.language.collectAsStateWithLifecycle()
+            val blurEffectsEnabled by app.blurEffectsEnabled.collectAsStateWithLifecycle()
             ProvideAppLocale(language = language) {
                 PomoraTheme(themeMode = themeMode) {
-                    PomoraApp()
+                    CompositionLocalProvider(LocalBlurEnabled provides blurEffectsEnabled) {
+                        PomoraApp()
+                    }
                 }
             }
         }

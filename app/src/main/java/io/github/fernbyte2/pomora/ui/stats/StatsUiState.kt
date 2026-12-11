@@ -11,18 +11,17 @@ import io.github.fernbyte2.pomora.data.repository.DailyMinutes
 import io.github.fernbyte2.pomora.data.repository.StatsOverview
 
 /**
- * 统计页的时间跨度。
+ * 统计页的时间跨度（近 7 天 / 近 30 天 / 近 1 年）。
  *
- * 照 Tomato 的三档：近 7 天 / 近 30 天 / 近 1 年。
- * [days] 一律按**自然日**算（含今天），不是 Tomato 那种「最近 N 行有数据的日期」——
- * 后者在中断几天之后会把柱状图的横轴悄悄压缩，看起来像「天天都在专注」。
+ * [days] 一律按本地时区自然日算（含今天），跨零点会话按 `startTime` 归属到开始当天，
+ * 不会因为中途有空白日而悄悄压缩横轴。
  */
-enum class StatsRange(val label: String, val days: Int) {
-    Week("近 7 天", 7),
-    Month("近 30 天", 30),
-    Year("近 1 年", 365);
+enum class StatsRange(val days: Int) {
+    Week(7),
+    Month(30),
+    Year(365);
 
-    /** 详情页顶栏用的短标题资源。 */
+    /** 卡片与详情页顶栏用的短标题资源。 */
     @get:StringRes
     val cardTitleRes: Int
         get() = when (this) {
@@ -30,45 +29,7 @@ enum class StatsRange(val label: String, val days: Int) {
             Month -> R.string.stats_range_month
             Year -> R.string.stats_range_year
         }
-
-    /** 详情页顶栏用的短标题。 */
-    val cardTitle: String
-        get() = when (this) {
-            Week -> "本周"
-            Month -> "本月"
-            Year -> "今年"
-        }
-
-    /** 预分配的横轴刻度标签，避免每次重组新建列表。 */
-    val axisLabels: List<String>
-        get() = when (this) {
-            Week -> WeekAxisLabels
-            Month -> MonthAxisLabels
-            Year -> YearAxisLabels
-        }
 }
-
-private val WeekAxisLabels = listOf("6 天前", "今天")
-private val MonthAxisLabels = listOf("30 天前", "15 天前", "今天")
-private val YearAxisLabels = listOf("1 年前", "半年前", "今天")
-
-private val WeekBarLabels = buildDayLabels(7)
-private val MonthBarLabels = buildDayLabels(30)
-private val YearBarLabels = buildWeekLabels(53)
-
-private fun buildDayLabels(count: Int): List<String> =
-    (count - 1 downTo 0).map { daysAgo ->
-        when (daysAgo) {
-            0 -> "今天"
-            1 -> "昨天"
-            else -> "$daysAgo 天前"
-        }
-    }
-
-private fun buildWeekLabels(count: Int): List<String> =
-    (count - 1 downTo 0).map { weeksAgo ->
-        if (weeksAgo == 0) "本周" else "$weeksAgo 周前"
-    }
 
 /** 按当前应用语言生成并缓存横轴刻度标签。 */
 @Composable
@@ -171,22 +132,6 @@ data class RangeStats(
     val focusBars: List<Int> = when (range) {
         StatsRange.Year -> weekly(dailyMinutes)
         else -> dailyMinutes.map { it.focus }
-    }
-
-    /** 横轴的两三个刻度标签，等差数列铺在柱状图下方。 */
-    val barAxisLabels: List<String> = range.axisLabels
-
-    /**
-     * 每根柱子点开时气泡上显示的标题，与 [focusBars] 等长。
-     *
-     * 常见长度（7 / 30 / 53）直接复用静态列表，零分配；异常长度按需生成并缓存。
-     */
-    val barLabels: List<String> = when {
-        range == StatsRange.Week && focusBars.size == 7 -> WeekBarLabels
-        range == StatsRange.Month && focusBars.size == 30 -> MonthBarLabels
-        range == StatsRange.Year && focusBars.size == 53 -> YearBarLabels
-        range == StatsRange.Year -> buildWeekLabels(focusBars.size)
-        else -> buildDayLabels(focusBars.size)
     }
 
     companion object {

@@ -19,6 +19,7 @@ enum class DetailDestination(val key: String) {
     Backup("backup"),
     Language("language"),
     StatsDetail("statsDetail"),
+    SessionHistory("sessionHistory"),
     About("about"),
     Logs("logs"),
 

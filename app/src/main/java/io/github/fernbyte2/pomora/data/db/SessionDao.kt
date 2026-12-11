@@ -31,6 +31,16 @@ interface SessionDao {
     @Query("SELECT * FROM sessions ORDER BY start_time DESC")
     fun observeAll(): Flow<List<PomoraSession>>
 
+    /** 按开始时间倒序联表查询最近 [limit] 条会话及关联任务标题，供「专注记录明细页」展示。 */
+    @Query(
+        "SELECT s.id, s.task_id AS taskId, t.title AS taskTitle, " +
+            "s.start_time AS startTime, s.duration_minutes AS durationMinutes, " +
+            "s.status, s.phase " +
+            "FROM sessions s LEFT JOIN tasks t ON s.task_id = t.id " +
+            "ORDER BY s.start_time DESC LIMIT :limit"
+    )
+    fun observeRecentWithTask(limit: Int = 200): Flow<List<SessionWithTask>>
+
     /** [from, to) 区间内的会话，按开始时间倒序。 */
     @Query("SELECT * FROM sessions WHERE start_time >= :from AND start_time < :to ORDER BY start_time DESC")
     suspend fun getByDateRange(from: Long, to: Long): List<PomoraSession>
@@ -143,4 +153,15 @@ interface SessionDao {
 data class SessionTotals(
     val totalMinutes: Int,
     val totalCount: Int,
+)
+
+/** 会话明细（联表带任务标题），供专注记录明细页展示与事务性删除。 */
+data class SessionWithTask(
+    val id: Long,
+    val taskId: Long?,
+    val taskTitle: String?,
+    val startTime: Long,
+    val durationMinutes: Int,
+    val status: SessionStatus,
+    val phase: SessionPhase,
 )

@@ -6,42 +6,43 @@ import io.github.fernbyte2.pomora.data.model.SessionStatus
 import io.github.fernbyte2.pomora.data.repository.DailyMinutes
 import io.github.fernbyte2.pomora.data.repository.SessionRepository
 import io.github.fernbyte2.pomora.data.repository.StatsOverview
-import io.github.fernbyte2.pomora.util.DateTimeUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.util.Calendar
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class StatsOptimizationTest {
 
-    private val dayMillis = 86_400_000L
-
     @Test
     fun bucketDailyMinutes_aggregatesWorkBreakAndTodayCountInSinglePass() {
-        val todayNoon = Calendar.getInstance().apply {
-            clear()
-            set(2026, Calendar.OCTOBER, 28, 12, 0, 0)
-        }.timeInMillis
-        val todayStart = DateTimeUtils.startOfDay(todayNoon)
+        val zone = ZoneId.of("Asia/Shanghai")
+        val todayDate = LocalDate.of(2026, 10, 28)
+        fun at(date: LocalDate, hour: Int): Long =
+            ZonedDateTime.of(date.year, date.monthValue, date.dayOfMonth, hour, 0, 0, 0, zone)
+                .toInstant()
+                .toEpochMilli()
 
         val sessions = listOf(
             // 今天：2 次专注 (25+30) + 1 次休息 (5) + 1 次取消（应忽略）
-            PomoraSession(startTime = todayStart + 3_600_000L, durationMinutes = 25, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
-            PomoraSession(startTime = todayStart + 7_200_000L, durationMinutes = 30, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
-            PomoraSession(startTime = todayStart + 8_000_000L, durationMinutes = 5, status = SessionStatus.COMPLETED, phase = SessionPhase.BREAK),
-            PomoraSession(startTime = todayStart + 9_000_000L, durationMinutes = 10, status = SessionStatus.CANCELLED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate, 1), durationMinutes = 25, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate, 2), durationMinutes = 30, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate, 3), durationMinutes = 5, status = SessionStatus.COMPLETED, phase = SessionPhase.BREAK),
+            PomoraSession(startTime = at(todayDate, 4), durationMinutes = 10, status = SessionStatus.CANCELLED, phase = SessionPhase.WORK),
             // 昨天：1 次专注 (40)
-            PomoraSession(startTime = todayStart - dayMillis + 3_600_000L, durationMinutes = 40, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate.minusDays(1), 10), durationMinutes = 40, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
             // 364 天前（窗口第一天）：1 次专注 (15)
-            PomoraSession(startTime = todayStart - 364 * dayMillis + 3_600_000L, durationMinutes = 15, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate.minusDays(364), 9), durationMinutes = 15, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
             // 365 天前（窗口之外，应忽略）
-            PomoraSession(startTime = todayStart - 365 * dayMillis + 3_600_000L, durationMinutes = 99, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            PomoraSession(startTime = at(todayDate.minusDays(365), 9), durationMinutes = 99, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
         )
 
         val result = SessionRepository.bucketDailyMinutes(
             sessions = sessions,
             days = 365,
-            todayStart = todayStart,
+            todayDate = todayDate,
+            zone = zone,
         )
 
         assertEquals(365, result.dailyMinutes.size)
@@ -52,6 +53,45 @@ class StatsOptimizationTest {
     }
 
     @Test
+    fun bucketDailyMinutes_acrossSpringForwardAndFallBackDst_noBucketDrift() {
+        val ny = ZoneId.of("America/New_York")
+        fun at(y: Int, m: Int, d: Int, h: Int): Long =
+            ZonedDateTime.of(y, m, d, h, 30, 0, 0, ny).toInstant().toEpochMilli()
+
+        // 春季 23 小时切换日（2026-03-08）：观察日为 2026-03-09
+        val springResult = SessionRepository.bucketDailyMinutes(
+            sessions = listOf(
+                PomoraSession(startTime = at(2026, 3, 7, 23), durationMinutes = 25, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+                PomoraSession(startTime = at(2026, 3, 8, 10), durationMinutes = 30, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+                PomoraSession(startTime = at(2026, 3, 9, 8), durationMinutes = 45, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            ),
+            days = 7,
+            todayDate = LocalDate.of(2026, 3, 9),
+            zone = ny,
+        )
+        assertEquals(25, springResult.dailyMinutes[4].focus) // 2026-03-07
+        assertEquals(30, springResult.dailyMinutes[5].focus) // 2026-03-08 (23h DST day)
+        assertEquals(45, springResult.dailyMinutes[6].focus) // 2026-03-09
+        assertEquals(1, springResult.todayWorkCount)
+
+        // 秋季 25 小时切换日（2026-11-01）：观察日为 2026-11-02
+        val fallResult = SessionRepository.bucketDailyMinutes(
+            sessions = listOf(
+                PomoraSession(startTime = at(2026, 10, 31, 22), durationMinutes = 20, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+                PomoraSession(startTime = at(2026, 11, 1, 23), durationMinutes = 35, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+                PomoraSession(startTime = at(2026, 11, 2, 0), durationMinutes = 50, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK),
+            ),
+            days = 7,
+            todayDate = LocalDate.of(2026, 11, 2),
+            zone = ny,
+        )
+        assertEquals(20, fallResult.dailyMinutes[4].focus) // 2026-10-31
+        assertEquals(35, fallResult.dailyMinutes[5].focus) // 2026-11-01 (25h DST day)
+        assertEquals(50, fallResult.dailyMinutes[6].focus) // 2026-11-02
+        assertEquals(1, fallResult.todayWorkCount)
+    }
+
+    @Test
     fun initialState_prepopulatesZeroBarsForAllRanges() {
         val state = StatsUiState.initial(dailyGoalMinutes = 200)
 
@@ -59,18 +99,15 @@ class StatsOptimizationTest {
         assertEquals(7, state.statsOf(StatsRange.Week).focusBars.size)
         assertEquals(30, state.statsOf(StatsRange.Month).focusBars.size)
         assertEquals(53, state.statsOf(StatsRange.Year).focusBars.size)
-        assertEquals(7, state.statsOf(StatsRange.Week).barLabels.size)
-        assertEquals(30, state.statsOf(StatsRange.Month).barLabels.size)
-        assertEquals(53, state.statsOf(StatsRange.Year).barLabels.size)
     }
 
     @Test
     fun fromOverview_slicesRangesAndCachesDerivedListReferences() {
         val yearDaily = MutableList(365) { DailyMinutes(0, 0) }
         yearDaily[364] = DailyMinutes(focus = 50, breakMinutes = 10) // 今天
-        yearDaily[358] = DailyMinutes(focus = 20, breakMinutes = 0)  // 6 天前（本周首日）
-        yearDaily[335] = DailyMinutes(focus = 30, breakMinutes = 0)  // 29 天前（本月首日）
-        yearDaily[0] = DailyMinutes(focus = 40, breakMinutes = 0)    // 364 天前（今年首日）
+        yearDaily[358] = DailyMinutes(focus = 20, breakMinutes = 0)  // 6 天前（近 7 天首日）
+        yearDaily[335] = DailyMinutes(focus = 30, breakMinutes = 0)  // 29 天前（近 30 天首日）
+        yearDaily[0] = DailyMinutes(focus = 40, breakMinutes = 0)    // 364 天前（近 1 年首日）
 
         val overview = StatsOverview(
             dayStartMillis = 1_000L,
@@ -97,7 +134,5 @@ class StatsOptimizationTest {
         assertEquals(70, yearStats.focusBars.last())
         // 派生列表必须缓存同一引用，避免 Compose 重组时破坏强跳过。
         assertSame(yearStats.focusBars, yearStats.focusBars)
-        assertSame(yearStats.barLabels, yearStats.barLabels)
-        assertSame(yearStats.barAxisLabels, yearStats.barAxisLabels)
     }
 }

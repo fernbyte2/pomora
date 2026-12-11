@@ -55,6 +55,10 @@
     <string name="timer_alarm_tap_to_stop">轻点屏幕任意位置停止闹钟</string>
     <string name="timer_alarm_auto_start">停止后将自动开始%1$s</string>
     <string name="timer_alarm_manual_start">停止后停在%1$s起点</string>
+    <string name="timer_task_picker_title">选择关联任务</string>
+    <string name="timer_task_picker_quick_create_hint">快速新建任务名称</string>
+    <string name="timer_task_picker_create_action">新建并选用</string>
+    <string name="timer_ring_content_description">%1$s，剩余 %2$d 分 %3$d 秒，%4$s</string>
 
     <!-- Timer Notification & Service -->
     <string name="notification_channel_name">Pomora 计时</string>
@@ -63,6 +67,9 @@
     <string name="notification_paused">已暂停 · %1$s %2$s</string>
     <string name="notification_running">%1$s · %2$s</string>
     <string name="notification_action_stop_alarm">停止闹钟</string>
+    <string name="notification_action_pause">暂停</string>
+    <string name="notification_action_resume">继续</string>
+    <string name="notification_action_skip">跳过</string>
 
     <!-- Tasks -->
     <string name="tasks_title">任务</string>
@@ -81,6 +88,7 @@
 
     <!-- Stats -->
     <string name="stats_title">统计</string>
+    <string name="stats_action_history">记录明细</string>
     <string name="stats_today">今天</string>
     <string name="stats_focus">专注</string>
     <string name="stats_break">休息</string>
@@ -95,9 +103,9 @@
     <string name="stats_range_total">共 %1$s</string>
     <string name="stats_daily_average_focus">每日平均专注</string>
 
-    <string name="stats_range_week">本周</string>
-    <string name="stats_range_month">本月</string>
-    <string name="stats_range_year">今年</string>
+    <string name="stats_range_week">近 7 天</string>
+    <string name="stats_range_month">近 30 天</string>
+    <string name="stats_range_year">近 1 年</string>
     <string name="stats_axis_today">今天</string>
     <string name="stats_axis_yesterday">昨天</string>
     <string name="stats_axis_days_ago">%1$d 天前</string>
@@ -119,6 +127,22 @@
     <string name="stats_detail_ratio_title">专注 / 休息比例</string>
     <string name="stats_detail_focus_value">专注 %1$s</string>
     <string name="stats_detail_break_value">休息 %1$s</string>
+    <string name="stats_chart_bar_summary">%1$s共专注 %2$s，日均 %3$s</string>
+    <string name="stats_chart_hour_summary_peak">24 小时专注分布，最专注的时段：%1$s</string>
+    <string name="stats_chart_hour_summary_empty">24 小时专注分布，暂无足够数据</string>
+
+    <!-- Session History -->
+    <string name="session_history_title">专注记录明细</string>
+    <string name="session_history_filter_all">全部</string>
+    <string name="session_history_filter_focus">仅专注</string>
+    <string name="session_history_empty_title">暂无记录</string>
+    <string name="session_history_empty_subtitle">完成或中途放弃的专注与休息记录都会显示在这里</string>
+    <string name="session_history_status_completed">已完成</string>
+    <string name="session_history_status_cancelled">已放弃</string>
+    <string name="session_history_delete_action">删除记录</string>
+    <string name="session_history_delete_title">删除记录</string>
+    <string name="session_history_delete_summary">删除后该条记录将从统计中永久移除。</string>
+    <string name="session_history_delete_summary_with_task">删除后该条专注记录将永久移除，任务「%1$s」的已完成番茄数也会同步减 1。</string>
 
     <string name="hour_period_early_morning">凌晨 %1$d 点</string>
     <string name="hour_period_morning">上午 %1$d 点</string>
@@ -165,6 +189,8 @@
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">浅色</string>
     <string name="theme_mode_dark">深色</string>
+    <string name="theme_blur_effects_title">毛玻璃与动态背景</string>
+    <string name="theme_blur_effects_summary">关闭可减少透明干扰并降低功耗；系统关闭动画时自动停用动态背景</string>
 
     <!-- Language Screen -->
     <string name="language_title">语言</string>
@@ -185,6 +211,8 @@
     <string name="timer_settings_section_behavior">行为</string>
     <string name="timer_settings_auto_start_title">自动开始下一阶段</string>
     <string name="timer_settings_auto_start_summary">按停闹钟后立刻开始下一阶段；关闭则停在下一阶段起点等你开始</string>
+    <string name="timer_settings_keep_screen_on_title">计时期间保持屏幕常亮</string>
+    <string name="timer_settings_keep_screen_on_summary">仅在计时页可见且运行中生效，暂停或切走自动恢复熄屏</string>
     <string name="timer_settings_section_goal">目标</string>
     <string name="timer_settings_daily_goal">每日专注目标</string>
     <string name="timer_settings_section_notifications">通知</string>

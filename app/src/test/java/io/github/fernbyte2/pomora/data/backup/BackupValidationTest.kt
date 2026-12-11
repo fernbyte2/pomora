@@ -37,6 +37,8 @@ class BackupValidationTest {
         vibrationOnMillis = 800L,
         vibrationOffMillis = 400L,
         vibrationAmplitude = 180,
+        keepScreenOn = true,
+        blurEffectsEnabled = false,
     )
 
     private fun validPayload() = BackupPayload(
@@ -200,6 +202,9 @@ class BackupValidationTest {
         assertEquals(ThemeMode.Light.name, payload.settings?.themeMode)
         assertEquals(30, payload.settings?.workMinutes)
         assertEquals(AppSettings.DEFAULT_SHORT_BREAK_MINUTES, payload.settings?.shortBreakMinutes)
+        // 旧版 v2 备份缺少 v1.3.0 新增可选字段时应自然回退默认值。
+        assertEquals(false, payload.settings?.keepScreenOn)
+        assertEquals(true, payload.settings?.blurEffectsEnabled)
     }
 
     @Test

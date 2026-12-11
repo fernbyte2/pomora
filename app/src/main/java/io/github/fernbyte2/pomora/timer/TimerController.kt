@@ -211,6 +211,53 @@ class TimerController(
     }
 
     /**
+     * 通知栏「暂停 / 继续」按钮的异步入口。
+     *
+     * 先等冷启动恢复落定再调用 [toggle]，并在快照落盘后回调 [onDone]。
+     */
+    fun toggleFromNotification(onDone: () -> Unit = {}) {
+        scope.launch {
+            try {
+                awaitRecovered()
+                if (machine.status == TimerStatus.RUNNING ||
+                    machine.status == TimerStatus.PAUSED ||
+                    alarmRinging
+                ) {
+                    toggle()
+                } else {
+                    TimerService.cancelNotification(app)
+                }
+                flushPersistence()
+            } finally {
+                onDone()
+            }
+        }
+    }
+
+    /**
+     * 通知栏「跳过」按钮的异步入口。
+     *
+     * 先等冷启动恢复落定再调用 [skip]，并在快照落盘后回调 [onDone]。
+     */
+    fun skipFromNotification(onDone: () -> Unit = {}) {
+        scope.launch {
+            try {
+                awaitRecovered()
+                if (machine.status == TimerStatus.RUNNING ||
+                    machine.status == TimerStatus.PAUSED
+                ) {
+                    skip()
+                } else {
+                    TimerService.cancelNotification(app)
+                }
+                flushPersistence()
+            } finally {
+                onDone()
+            }
+        }
+    }
+
+    /**
      * 通知栏「停止闹钟」按钮的异步入口。
      *
      * 当进程在重启后或系统回收后被通知按钮冷启动时，必须先等恢复与设置加载落定
@@ -647,6 +694,7 @@ class TimerController(
             TimerStatus.RUNNING -> {
                 startTicker()
                 ensureService()
+                syncService(force = true)
             }
 
             TimerStatus.PAUSED -> {
@@ -912,7 +960,8 @@ class TimerController(
             title = title,
             text = snapshot.taskTitle ?: res.getString(R.string.timer_no_task),
             progressPercent = progressPercent,
-            alarmRinging = snapshot.alarmRinging
+            alarmRinging = snapshot.alarmRinging,
+            isPaused = snapshot.status == TimerStatus.PAUSED,
         )
     }
 

@@ -58,6 +58,10 @@
     <string name="timer_alarm_tap_to_stop">Tap anywhere to stop the alarm</string>
     <string name="timer_alarm_auto_start">Will start %1$s automatically</string>
     <string name="timer_alarm_manual_start">Will pause at the start of %1$s</string>
+    <string name="timer_task_picker_title">Select Task</string>
+    <string name="timer_task_picker_quick_create_hint">Quick-create a new task</string>
+    <string name="timer_task_picker_create_action">Create &amp; Select</string>
+    <string name="timer_ring_content_description">%1$s, %2$d minutes %3$d seconds remaining, %4$s</string>
 
     <!-- Timer Notification & Service -->
     <string name="notification_channel_name">Pomora Timer</string>
@@ -66,6 +70,9 @@
     <string name="notification_paused">Paused · %1$s %2$s</string>
     <string name="notification_running">%1$s · %2$s</string>
     <string name="notification_action_stop_alarm">Stop Alarm</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Resume</string>
+    <string name="notification_action_skip">Skip</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Tasks</string>
@@ -84,6 +91,7 @@
 
     <!-- Stats -->
     <string name="stats_title">Stats</string>
+    <string name="stats_action_history">History</string>
     <string name="stats_today">Today</string>
     <string name="stats_focus">Focus</string>
     <string name="stats_break">Break</string>
@@ -99,9 +107,9 @@
     <string name="stats_range_total">Total %1$s</string>
     <string name="stats_daily_average_focus">Daily average</string>
 
-    <string name="stats_range_week">This Week</string>
-    <string name="stats_range_month">This Month</string>
-    <string name="stats_range_year">This Year</string>
+    <string name="stats_range_week">Last 7 Days</string>
+    <string name="stats_range_month">Last 30 Days</string>
+    <string name="stats_range_year">Last Year</string>
     <string name="stats_axis_today">Today</string>
     <string name="stats_axis_yesterday">Yesterday</string>
     <string name="stats_axis_days_ago">%1$dd ago</string>
@@ -123,6 +131,22 @@
     <string name="stats_detail_ratio_title">Focus / Break Ratio</string>
     <string name="stats_detail_focus_value">Focus %1$s</string>
     <string name="stats_detail_break_value">Break %1$s</string>
+    <string name="stats_chart_bar_summary">%1$s: total focus %2$s, daily average %3$s</string>
+    <string name="stats_chart_hour_summary_peak">24-hour focus distribution, most focused hour: %1$s</string>
+    <string name="stats_chart_hour_summary_empty">24-hour focus distribution, not enough data yet</string>
+
+    <!-- Session History -->
+    <string name="session_history_title">Focus History</string>
+    <string name="session_history_filter_all">All</string>
+    <string name="session_history_filter_focus">Focus only</string>
+    <string name="session_history_empty_title">No records yet</string>
+    <string name="session_history_empty_subtitle">Completed and interrupted sessions will appear here</string>
+    <string name="session_history_status_completed">Completed</string>
+    <string name="session_history_status_cancelled">Cancelled</string>
+    <string name="session_history_delete_action">Delete record</string>
+    <string name="session_history_delete_title">Delete Record</string>
+    <string name="session_history_delete_summary">This session record will be permanently removed from statistics.</string>
+    <string name="session_history_delete_summary_with_task">This focus record will be deleted, and the completed count for \"%1$s\" will decrease by 1.</string>
 
     <string name="hour_period_early_morning">%1$d AM</string>
     <string name="hour_period_morning">%1$d AM</string>
@@ -169,6 +193,8 @@
     <string name="theme_mode_system">Follow system</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="theme_blur_effects_title">Frosted Glass &amp; Dynamic Background</string>
+    <string name="theme_blur_effects_summary">Turn off to reduce translucency and save battery; automatically disabled when system animations are off</string>
 
     <!-- Language Screen -->
     <string name="language_title">Language</string>
@@ -189,6 +215,8 @@
     <string name="timer_settings_section_behavior">Behavior</string>
     <string name="timer_settings_auto_start_title">Auto-start Next Session</string>
     <string name="timer_settings_auto_start_summary">Start the next session immediately after dismissing the alarm; when off, waits for you to start</string>
+    <string name="timer_settings_keep_screen_on_title">Keep Screen On While Timing</string>
+    <string name="timer_settings_keep_screen_on_summary">Stays active only while the Timer screen is visible and running; releases automatically on pause or tab switch</string>
     <string name="timer_settings_section_goal">Goal</string>
     <string name="timer_settings_daily_goal">Daily Focus Goal</string>
     <string name="timer_settings_section_notifications">Notifications</string>

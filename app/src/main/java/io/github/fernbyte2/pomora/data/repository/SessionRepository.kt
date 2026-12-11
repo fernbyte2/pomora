@@ -1,7 +1,11 @@
 package io.github.fernbyte2.pomora.data.repository
 
+import androidx.room.withTransaction
+import io.github.fernbyte2.pomora.data.db.AppDatabase
 import io.github.fernbyte2.pomora.data.db.HourBucket
 import io.github.fernbyte2.pomora.data.db.SessionDao
+import io.github.fernbyte2.pomora.data.db.SessionWithTask
+import io.github.fernbyte2.pomora.data.db.TaskDao
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
 import io.github.fernbyte2.pomora.data.model.SessionStatus
@@ -11,17 +15,24 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import java.util.Calendar
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 番茄钟会话仓库。
  *
  * 阶段 11 起统计口径从「数番茄」扩到「算时长」：专注与休息都落库，
  * 于是能回答「今天专注了多久」「一天里什么时候最高产」这类问题。
+ *
+ * 日历口径（v1.3.0）：所有自然日边界与日桶索引统一由 [DateTimeUtils] 基于 `java.time` 计算，
+ * 跨零点会话按 `startTime` 归属到开始当天，彻底消除夏令时（DST）23/25 小时日偏移。
  */
 class SessionRepository(private val sessionDao: SessionDao) {
 
     fun observeAll(): Flow<List<PomoraSession>> = sessionDao.observeAll()
+
+    fun observeRecentWithTask(limit: Int = DEFAULT_HISTORY_LIMIT): Flow<List<SessionWithTask>> =
+        sessionDao.observeRecentWithTask(limit)
 
     suspend fun getAll(): List<PomoraSession> = sessionDao.getAll()
 
@@ -29,51 +40,60 @@ class SessionRepository(private val sessionDao: SessionDao) {
         sessionDao.getByDateRange(from, to)
 
     /** 今日已完成的番茄数（只数专注，休息不算）。 */
-    suspend fun getTodayCount(now: Long = System.currentTimeMillis()): Int =
-        sessionDao.getTodayCount(
-            status = SessionStatus.COMPLETED,
-            phase = SessionPhase.WORK,
-            startOfDay = DateTimeUtils.startOfDay(now),
-            endOfDay = DateTimeUtils.endOfDay(now) + 1
-        )
+    suspend fun getTodayCount(
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Int = sessionDao.getTodayCount(
+        status = SessionStatus.COMPLETED,
+        phase = SessionPhase.WORK,
+        startOfDay = DateTimeUtils.startOfDay(now, zone),
+        endOfDay = DateTimeUtils.startOfNextDay(now, zone),
+    )
 
     /** 本周（周一起）已完成的番茄数。 */
-    suspend fun getWeekCount(now: Long = System.currentTimeMillis()): Int {
-        val startOfWeek = DateTimeUtils.startOfWeek(now)
+    suspend fun getWeekCount(
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Int {
+        val startOfWeek = DateTimeUtils.startOfWeek(now, zone)
         return sessionDao.countInRange(
             status = SessionStatus.COMPLETED,
             phase = SessionPhase.WORK,
             from = startOfWeek,
-            to = DateTimeUtils.endOfDay(now) + 1
+            to = DateTimeUtils.startOfNextDay(now, zone),
         )
     }
 
     /** 本月（月初起）已完成的番茄数。 */
-    suspend fun getMonthCount(now: Long = System.currentTimeMillis()): Int {
-        val startOfMonth = DateTimeUtils.startOfMonth(now)
+    suspend fun getMonthCount(
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Int {
+        val startOfMonth = DateTimeUtils.startOfMonth(now, zone)
         return sessionDao.countInRange(
             status = SessionStatus.COMPLETED,
             phase = SessionPhase.WORK,
             from = startOfMonth,
-            to = DateTimeUtils.endOfDay(now) + 1
+            to = DateTimeUtils.startOfNextDay(now, zone),
         )
     }
 
     /** 最近 [days] 天（含今天）每天的完成数，索引 0 是最早那天，索引 days-1 是今天。 */
-    suspend fun getDailyCounts(days: Int, now: Long = System.currentTimeMillis()): List<Int> {
-        val todayStart = DateTimeUtils.startOfDay(now)
-        val from = todayStart - (days - 1) * 86_400_000L
-        val sessions = sessionDao.getByDateRange(from, now + 1)
+    suspend fun getDailyCounts(
+        days: Int,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<Int> {
+        val todayDate = DateTimeUtils.localDate(now, zone)
+        val from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone)
+        val sessions = sessionDao.getByDateRange(from, DateTimeUtils.startOfNextDay(now, zone))
         val counts = IntArray(days)
         for (session in sessions) {
             if (session.status != SessionStatus.COMPLETED) continue
             if (session.phase != SessionPhase.WORK) continue
-            val sessionDay = DateTimeUtils.startOfDay(session.startTime)
-            val offsetDays = ((sessionDay - todayStart) / 86_400_000L).toInt()
-            val index = days - 1 + offsetDays
-            if (index in 0 until days) {
-                counts[index]++
-            }
+            val daysAgo = DateTimeUtils.daysBetween(session.startTime, todayDate, zone)
+            if (daysAgo !in 0L until days.toLong()) continue
+            counts[days - 1 - daysAgo.toInt()]++
         }
         return counts.toList()
     }
@@ -85,20 +105,21 @@ class SessionRepository(private val sessionDao: SessionDao) {
      * 改过专注时长设置后，一个 50 分钟的番茄和两个 25 分钟的番茄在次数上差一倍，
      * 在实际投入上是一样的。
      */
-    suspend fun getDailyFocusMinutes(days: Int, now: Long = System.currentTimeMillis()): List<Int> {
-        val todayStart = DateTimeUtils.startOfDay(now)
-        val from = todayStart - (days - 1) * 86_400_000L
-        val sessions = sessionDao.getByDateRange(from, now + 1)
+    suspend fun getDailyFocusMinutes(
+        days: Int,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<Int> {
+        val todayDate = DateTimeUtils.localDate(now, zone)
+        val from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone)
+        val sessions = sessionDao.getByDateRange(from, DateTimeUtils.startOfNextDay(now, zone))
         val minutes = IntArray(days)
         for (session in sessions) {
             if (session.status != SessionStatus.COMPLETED) continue
             if (session.phase != SessionPhase.WORK) continue
-            val sessionDay = DateTimeUtils.startOfDay(session.startTime)
-            val offsetDays = ((sessionDay - todayStart) / 86_400_000L).toInt()
-            val index = days - 1 + offsetDays
-            if (index in 0 until days) {
-                minutes[index] += session.durationMinutes
-            }
+            val daysAgo = DateTimeUtils.daysBetween(session.startTime, todayDate, zone)
+            if (daysAgo !in 0L until days.toLong()) continue
+            minutes[days - 1 - daysAgo.toInt()] += session.durationMinutes
         }
         return minutes.toList()
     }
@@ -111,35 +132,40 @@ class SessionRepository(private val sessionDao: SessionDao) {
      */
     suspend fun getDailyMinutes(
         days: Int,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): List<DailyMinutes> = withContext(Dispatchers.IO) {
-        val calendar = Calendar.getInstance()
-        val todayStart = DateTimeUtils.startOfDay(now, calendar)
-        val from = todayStart - (days - 1) * DAY_MILLIS
+        val todayDate = DateTimeUtils.localDate(now, zone)
+        val from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone)
+        val endOfToday = DateTimeUtils.startOfNextDay(now, zone)
         val sessions = sessionDao.getByStatusAndDateRange(
             status = SessionStatus.COMPLETED,
             from = from,
-            to = now + 1,
+            to = endOfToday,
         )
-        bucketDailyMinutes(sessions, days = days, todayStart = todayStart, calendar = calendar).dailyMinutes
+        bucketDailyMinutes(
+            sessions = sessions,
+            days = days,
+            todayDate = todayDate,
+            zone = zone,
+        ).dailyMinutes
     }
 
     /**
      * 统计首页所需全部数据的一次性聚合（2 条并发 SQL + 单次 IO 线程日桶扫描）。
      *
-     * 早先 `StatsViewModel.refresh()` 要顺序 + 并发跑 11 条 SQL（其中 3 条全表 `strftime` 时段聚合
-     * 首页根本不展示，且近 7 天 / 30 天 / 1 年把同一批会话扫了 3 遍并在主线程逐条 `Calendar.getInstance()`）。
      * 合并为 1 条 365 天范围查询 + 1 条永久记录聚合后，今日 / 近 7 天 / 近 30 天 / 近 1 年
      * 全部由同一份 365 天日桶切片得出，彻底脱离主线程且大幅缩短冷启动与刷新耗时。
      */
     suspend fun loadStatsOverview(
         days: Int = OVERVIEW_DAYS,
         now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): StatsOverview = withContext(Dispatchers.IO) {
-        val calendar = Calendar.getInstance()
-        val todayStart = DateTimeUtils.startOfDay(now, calendar)
-        val endOfToday = DateTimeUtils.endOfDay(now) + 1
-        val from = todayStart - (days - 1) * DAY_MILLIS
+        val todayDate = DateTimeUtils.localDate(now, zone)
+        val todayStart = todayDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endOfToday = DateTimeUtils.startOfNextDay(now, zone)
+        val from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone)
 
         val (sessions, totals) = coroutineScope {
             val sessionsDeferred = async {
@@ -161,8 +187,8 @@ class SessionRepository(private val sessionDao: SessionDao) {
         val bucketed = bucketDailyMinutes(
             sessions = sessions,
             days = days,
-            todayStart = todayStart,
-            calendar = calendar,
+            todayDate = todayDate,
+            zone = zone,
         )
         val today = bucketed.dailyMinutes.lastOrNull()
         StatsOverview(
@@ -179,28 +205,27 @@ class SessionRepository(private val sessionDao: SessionDao) {
     /** 今日某阶段的总时长（分钟）。 */
     suspend fun getTodayMinutes(
         phase: SessionPhase,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): Int = sessionDao.sumMinutes(
         status = SessionStatus.COMPLETED,
         phase = phase,
-        from = DateTimeUtils.startOfDay(now),
-        to = DateTimeUtils.endOfDay(now) + 1
+        from = DateTimeUtils.startOfDay(now, zone),
+        to = DateTimeUtils.startOfNextDay(now, zone),
     )
 
     /** 最近 [days] 天某阶段的总时长（分钟）。 */
     suspend fun getMinutesInLastDays(
         phase: SessionPhase,
         days: Int,
-        now: Long = System.currentTimeMillis()
-    ): Int {
-        val todayStart = DateTimeUtils.startOfDay(now)
-        return sessionDao.sumMinutes(
-            status = SessionStatus.COMPLETED,
-            phase = phase,
-            from = todayStart - (days - 1) * 86_400_000L,
-            to = DateTimeUtils.endOfDay(now) + 1
-        )
-    }
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Int = sessionDao.sumMinutes(
+        status = SessionStatus.COMPLETED,
+        phase = phase,
+        from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone),
+        to = DateTimeUtils.startOfNextDay(now, zone),
+    )
 
     /** 全部历史的专注时长（分钟），「累计」卡片用。 */
     suspend fun getTotalFocusMinutes(): Int =
@@ -218,14 +243,14 @@ class SessionRepository(private val sessionDao: SessionDao) {
      */
     suspend fun getFocusMinutesByHour(
         days: Int,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): List<Int> {
-        val todayStart = DateTimeUtils.startOfDay(now)
         val buckets = sessionDao.focusMinutesByHour(
             status = SessionStatus.COMPLETED,
             phase = SessionPhase.WORK,
-            from = todayStart - (days - 1) * 86_400_000L,
-            to = DateTimeUtils.endOfDay(now) + 1
+            from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone),
+            to = DateTimeUtils.startOfNextDay(now, zone),
         )
         val result = IntArray(24)
         for (bucket in buckets) {
@@ -287,27 +312,59 @@ class SessionRepository(private val sessionDao: SessionDao) {
 
     suspend fun deleteById(id: Long): Int = sessionDao.deleteById(id)
 
+    /**
+     * 在同一 Room 事务内删除单条会话记录并同步扣减任务完成番茄数。
+     *
+     * 仅当记录确实存在且为 `COMPLETED + WORK` 并关联了 `taskId` 时扣减（下限为 0），
+     * 删除休息或中途放弃记录不改任务计数。
+     */
+    suspend fun deleteSessionAndSyncTask(
+        session: SessionWithTask,
+        database: AppDatabase,
+        taskDao: TaskDao,
+    ): Boolean = deleteSessionAndSyncTask(
+        session = session,
+        runInTransaction = { block -> database.withTransaction { block() } },
+        decrementTaskPomodoros = { taskId -> taskDao.decrementCompletedPomodoros(taskId) },
+    )
+
+    internal suspend fun deleteSessionAndSyncTask(
+        session: SessionWithTask,
+        runInTransaction: suspend (suspend () -> Boolean) -> Boolean,
+        decrementTaskPomodoros: suspend (Long) -> Int,
+    ): Boolean = runInTransaction {
+        val deleted = sessionDao.deleteById(session.id)
+        if (deleted > 0 && shouldDecrementTaskOnDelete(session)) {
+            session.taskId?.let { decrementTaskPomodoros(it) }
+        }
+        deleted > 0
+    }
+
     suspend fun deleteAll() = sessionDao.deleteAll()
 
     companion object {
-        private const val DAY_MILLIS = 86_400_000L
         const val OVERVIEW_DAYS = 365
+        const val DEFAULT_HISTORY_LIMIT = 200
+
+        internal fun shouldDecrementTaskOnDelete(session: SessionWithTask): Boolean =
+            session.status == SessionStatus.COMPLETED &&
+                session.phase == SessionPhase.WORK &&
+                session.taskId != null
 
         internal fun bucketDailyMinutes(
             sessions: List<PomoraSession>,
             days: Int,
-            todayStart: Long,
-            calendar: Calendar = Calendar.getInstance(),
+            todayDate: LocalDate,
+            zone: ZoneId = ZoneId.systemDefault(),
         ): DailyBucketResult {
             val focus = IntArray(days)
             val breaks = IntArray(days)
             var todayWorkCount = 0
             for (session in sessions) {
                 if (session.status != SessionStatus.COMPLETED) continue
-                val sessionDay = DateTimeUtils.startOfDay(session.startTime, calendar)
-                val offsetDays = ((sessionDay - todayStart) / DAY_MILLIS).toInt()
-                val index = days - 1 + offsetDays
-                if (index !in 0 until days) continue
+                val daysAgo = DateTimeUtils.daysBetween(session.startTime, todayDate, zone)
+                if (daysAgo !in 0L until days.toLong()) continue
+                val index = days - 1 - daysAgo.toInt()
                 when (session.phase) {
                     SessionPhase.WORK -> {
                         focus[index] += session.durationMinutes

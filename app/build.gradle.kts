@@ -94,10 +94,10 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.outputs.forEach { output ->
-                // 发布编号必须严格递增：v1.0.2=3、v1.0.3=4、v1.1.0=5，故本次 v1.2.0 为 6。
-                // 任务书写的是 (5)，那是按 v1.1.0=(4) 的旧基线起算的笔误；若沿用 5 会与已发布的 v1.1.0 冲突。
-                output.versionCode?.set(6)
-                output.versionName?.set("1.2.0")
+                // 发布编号必须严格递增：v1.0.2=3、v1.0.3=4、v1.1.0=5、v1.2.0=6，故本次 v1.3.0 为 7。
+                // 任务书写的是 (6)，沿用了旧路线图基线；若复用 6 会与已发布的 v1.2.0 冲突。
+                output.versionCode?.set(7)
+                output.versionName?.set("1.3.0")
             }
         }
     }

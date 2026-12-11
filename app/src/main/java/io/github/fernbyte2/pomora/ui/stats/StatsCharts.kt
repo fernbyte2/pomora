@@ -31,6 +31,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -77,7 +79,8 @@ internal fun BarChart(
     modifier: Modifier = Modifier,
     barColor: Color = MiuixTheme.colorScheme.primary,
     emptyColor: Color = MiuixTheme.colorScheme.primary.copy(alpha = 0.15f),
-    labels: List<String> = emptyList()
+    labels: List<String> = emptyList(),
+    contentDescription: String? = null,
 ) {
     if (values.isEmpty()) return
     val barCount = values.size
@@ -89,9 +92,17 @@ internal fun BarChart(
     val fadedBarColor = remember(barColor) { barColor.copy(alpha = 0.55f) }
     var selection by remember(values) { mutableStateOf<BarSelection?>(null) }
 
+    val semanticModifier = if (contentDescription != null) {
+        modifier.semantics(mergeDescendants = true) {
+            this.contentDescription = contentDescription
+        }
+    } else {
+        modifier
+    }
+
     // 绘制与点击直接读取 DrawScope / PointerInputScope 的 size.width，
     // 不再通过 onSizeChanged 写状态触发二次重组与二次测量，消除首次进入统计页的布局抖动。
-    Box(modifier = modifier) {
+    Box(modifier = semanticModifier) {
         Canvas(
             modifier = Modifier
                 .matchParentSize()
@@ -170,7 +181,8 @@ internal fun BarChart(
 internal fun HourChart(
     values: List<Int>,
     modifier: Modifier = Modifier,
-    barColor: Color = MiuixTheme.colorScheme.primary
+    barColor: Color = MiuixTheme.colorScheme.primary,
+    contentDescription: String? = null,
 ) {
     if (values.size != 24) return
     // MiuixTheme.colorScheme 是 @Composable 读的，不能进 Canvas 的 DrawScope，
@@ -182,7 +194,15 @@ internal fun HourChart(
     val hourLabels = remember(resources) { List(24) { hourLabel(resources, it) } }
     var selection by remember(values) { mutableStateOf<BarSelection?>(null) }
 
-    Box(modifier = modifier) {
+    val semanticModifier = if (contentDescription != null) {
+        modifier.semantics(mergeDescendants = true) {
+            this.contentDescription = contentDescription
+        }
+    } else {
+        modifier
+    }
+
+    Box(modifier = semanticModifier) {
         Canvas(
             modifier = Modifier
                 .matchParentSize()

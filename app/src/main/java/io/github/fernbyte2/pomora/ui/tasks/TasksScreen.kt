@@ -126,6 +126,8 @@ private fun TaskCard(
                     text = task.title,
                     style = MiuixTheme.textStyles.headline2,
                     color = colors.onSurfaceContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (task.description.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
@@ -140,6 +142,7 @@ private fun TaskCard(
             }
 
             if (selected) {
+                Spacer(Modifier.size(8.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -150,19 +153,24 @@ private fun TaskCard(
                         text = stringResource(R.string.tasks_current_badge),
                         style = MiuixTheme.textStyles.footnote1,
                         color = colors.primary,
+                        maxLines = 1,
                     )
                 }
-                Spacer(Modifier.size(8.dp))
             }
 
+            Spacer(Modifier.size(8.dp))
             Text(
                 text = "${task.completedPomodoros}",
                 style = MiuixTheme.textStyles.headline2,
                 color = colors.onSurfaceContainerVariant,
+                maxLines = 1,
             )
-            Spacer(Modifier.size(10.dp))
+            Spacer(Modifier.size(4.dp))
 
-            IconButton(onClick = onEdit) {
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.size(48.dp),
+            ) {
                 Icon(
                     imageVector = MiuixIcons.Edit,
                     contentDescription = stringResource(R.string.tasks_action_edit),
@@ -170,7 +178,10 @@ private fun TaskCard(
                     tint = colors.onSurfaceVariantActions,
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(48.dp),
+            ) {
                 Icon(
                     imageVector = MiuixIcons.Delete,
                     contentDescription = stringResource(R.string.action_delete),

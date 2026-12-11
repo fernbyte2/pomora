@@ -99,6 +99,12 @@ fun StatsDetailScreen(
                     BarChart(
                         values = resolved.focusBars,
                         labels = resolved.localizedBarLabels(),
+                        contentDescription = stringResource(
+                            R.string.stats_chart_bar_summary,
+                            stringResource(range.cardTitleRes),
+                            formatMinutesText(resolved.focusMinutes),
+                            formatMinutesText(resolved.averageFocusMinutes),
+                        ),
                         modifier = Modifier.fillMaxWidth().height(160.dp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -126,6 +132,9 @@ fun StatsDetailScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                     HourChart(
                         values = resolved.hourMinutes,
+                        contentDescription = resolved.peakHour?.let {
+                            stringResource(R.string.stats_chart_hour_summary_peak, hourLabel(it))
+                        } ?: stringResource(R.string.stats_chart_hour_summary_empty),
                         modifier = Modifier.fillMaxWidth().height(120.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))

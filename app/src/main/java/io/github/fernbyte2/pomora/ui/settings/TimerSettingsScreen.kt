@@ -39,6 +39,7 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
     val app = context.applicationContext as PomoraApplication
     val timerConfig by app.timerConfig.collectAsStateWithLifecycle()
     val autoStartNext by app.autoStartNext.collectAsStateWithLifecycle()
+    val keepScreenOn by app.keepScreenOn.collectAsStateWithLifecycle()
     val simplifiedProgress by app.simplifiedProgress.collectAsStateWithLifecycle()
     val dailyGoalMinutes by app.dailyGoalMinutes.collectAsStateWithLifecycle()
     val dndEnabled by app.dndEnabled.collectAsStateWithLifecycle()
@@ -130,6 +131,12 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
                     summary = stringResource(R.string.timer_settings_auto_start_summary),
                     checked = autoStartNext,
                     onCheckedChange = { app.setAutoStartNext(it) },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.timer_settings_keep_screen_on_title),
+                    summary = stringResource(R.string.timer_settings_keep_screen_on_summary),
+                    checked = keepScreenOn,
+                    onCheckedChange = { app.setKeepScreenOn(it) },
                 )
             }
         }

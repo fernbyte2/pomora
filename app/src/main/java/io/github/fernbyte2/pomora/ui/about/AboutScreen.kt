@@ -8,6 +8,8 @@
  */
 package io.github.fernbyte2.pomora.ui.about
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.AppLinks
@@ -113,6 +116,11 @@ fun AboutScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    var reduceMotion by remember { mutableStateOf(isReduceMotionEnabled(context)) }
+    LifecycleResumeEffect(Unit) {
+        reduceMotion = isReduceMotionEnabled(context)
+        onPauseOrDispose { }
+    }
 
     val scrollProgress by remember {
         derivedStateOf {
@@ -144,6 +152,8 @@ fun AboutScreen(
     val isForegroundVisible = isCurrent() &&
         lifecycleState.isAtLeast(Lifecycle.State.RESUMED) &&
         !collapsed
+    // 关闭毛玻璃开关或系统开启「移除动画 / 0x 动画缩放」时停用动态渐变着色器。
+    val bgEffectEnabled = isBlurEnabled && !reduceMotion
 
     val cardBlend = if (isDark) {
         ColorBlendToken.OverlayThinDark
@@ -211,8 +221,9 @@ fun AboutScreen(
         ) {
             BgEffectBackground(
                 isDark = isDark,
-                dynamicBackground = isForegroundVisible,
+                dynamicBackground = isForegroundVisible && bgEffectEnabled,
                 isFullSize = true,
+                effectBackground = bgEffectEnabled,
                 modifier = Modifier.fillMaxSize(),
                 bgModifier = if (cardBlurBackdrop != null) {
                     Modifier.layerBackdrop(cardBlurBackdrop)
@@ -450,3 +461,12 @@ private fun AboutFrostedCard(
         content = content,
     )
 }
+
+/** 读取系统动画时长缩放比例；为 0（开启“移除动画”）时视为减少动画偏好生效。 */
+private fun isReduceMotionEnabled(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(
+        context.contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f,
+    ) <= 0f
+}.getOrDefault(false)

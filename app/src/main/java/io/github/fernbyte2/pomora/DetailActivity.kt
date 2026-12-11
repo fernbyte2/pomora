@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,6 +17,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.theme.PomoraTheme
 import io.github.fernbyte2.pomora.theme.ThemeMode
+import io.github.fernbyte2.pomora.ui.glass.LocalBlurEnabled
 import io.github.fernbyte2.pomora.ui.about.AboutScreen
 import io.github.fernbyte2.pomora.ui.about.CreditsScreen
 import io.github.fernbyte2.pomora.ui.about.DonateScreen
@@ -28,6 +30,7 @@ import io.github.fernbyte2.pomora.ui.settings.BackupScreen
 import io.github.fernbyte2.pomora.ui.settings.LanguageScreen
 import io.github.fernbyte2.pomora.ui.settings.ThemeScreen
 import io.github.fernbyte2.pomora.ui.settings.TimerSettingsScreen
+import io.github.fernbyte2.pomora.ui.stats.SessionHistoryScreen
 import io.github.fernbyte2.pomora.ui.stats.StatsDetailScreen
 import io.github.fernbyte2.pomora.ui.stats.StatsRange
 import io.github.fernbyte2.pomora.util.ProvideAppLocale
@@ -74,33 +77,37 @@ class DetailActivity : ComponentActivity() {
         setContent {
             val themeMode by app.themeMode.collectAsStateWithLifecycle()
             val language by app.language.collectAsStateWithLifecycle()
+            val blurEffectsEnabled by app.blurEffectsEnabled.collectAsStateWithLifecycle()
             ProvideAppLocale(language = language) {
                 PomoraTheme(themeMode = themeMode) {
-                    val onBack = { finishAfterTransition() }
-                    // 根 Scaffold 提供弹窗宿主：备份页的 OverlayDialog（恢复确认）走
-                    // `renderInRootScaffold = true`，注册到根 Scaffold 的 MiuixPopupHost。
-                    // 这里和 PomoraApp 一样不传 `popupHost = {}`，用默认的 MiuixPopupHost；
-                    // 否则恢复确认对话框会静默不渲染。insets 归零：页面（PageScaffold / AboutScreen）
-                    // 各自管自己的系统栏，根 Scaffold 只当宿主、不叠加任何内边距。
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            when (destination) {
-                                DetailDestination.Theme -> ThemeScreen(onBack)
-                                DetailDestination.TimerSettings -> TimerSettingsScreen(onBack)
-                                DetailDestination.Alarm -> AlarmSettingsScreen(onBack)
-                                DetailDestination.Backup -> BackupScreen(onBack)
-                                DetailDestination.Language -> LanguageScreen(onBack)
-                                DetailDestination.About -> AboutScreen(onBack)
-                                DetailDestination.Logs -> LogsScreen(onBack)
-                                DetailDestination.StatsDetail -> StatsDetailScreen(range, onBack)
-                                DetailDestination.License -> LicenseScreen(onBack)
-                                DetailDestination.Credits -> CreditsScreen(onBack)
-                                DetailDestination.Donate -> DonateScreen(onBack)
-                                DetailDestination.LicenseText ->
-                                    LicenseTextScreen(licenseDocument, onBack)
+                    CompositionLocalProvider(LocalBlurEnabled provides blurEffectsEnabled) {
+                        val onBack = { finishAfterTransition() }
+                        // 根 Scaffold 提供弹窗宿主：备份页的 OverlayDialog（恢复确认）走
+                        // `renderInRootScaffold = true`，注册到根 Scaffold 的 MiuixPopupHost。
+                        // 这里和 PomoraApp 一样不传 `popupHost = {}`，用默认的 MiuixPopupHost；
+                        // 否则恢复确认对话框会静默不渲染。insets 归零：页面（PageScaffold / AboutScreen）
+                        // 各自管自己的系统栏，根 Scaffold 只当宿主、不叠加任何内边距。
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                when (destination) {
+                                    DetailDestination.Theme -> ThemeScreen(onBack)
+                                    DetailDestination.TimerSettings -> TimerSettingsScreen(onBack)
+                                    DetailDestination.Alarm -> AlarmSettingsScreen(onBack)
+                                    DetailDestination.Backup -> BackupScreen(onBack)
+                                    DetailDestination.Language -> LanguageScreen(onBack)
+                                    DetailDestination.About -> AboutScreen(onBack)
+                                    DetailDestination.Logs -> LogsScreen(onBack)
+                                    DetailDestination.StatsDetail -> StatsDetailScreen(range, onBack)
+                                    DetailDestination.SessionHistory -> SessionHistoryScreen(onBack)
+                                    DetailDestination.License -> LicenseScreen(onBack)
+                                    DetailDestination.Credits -> CreditsScreen(onBack)
+                                    DetailDestination.Donate -> DonateScreen(onBack)
+                                    DetailDestination.LicenseText ->
+                                        LicenseTextScreen(licenseDocument, onBack)
+                                }
                             }
                         }
                     }

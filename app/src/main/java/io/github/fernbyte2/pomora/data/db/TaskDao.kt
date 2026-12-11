@@ -36,6 +36,10 @@ interface TaskDao {
     @Query("UPDATE tasks SET completed_pomodoros = completed_pomodoros + 1 WHERE id = :id")
     suspend fun incrementCompletedPomodoros(id: Long): Int
 
+    /** 删除一条已完成专注记录时扣减对应任务的完成数（下限为 0，防止减为负数）。 */
+    @Query("UPDATE tasks SET completed_pomodoros = MAX(completed_pomodoros - 1, 0) WHERE id = :id")
+    suspend fun decrementCompletedPomodoros(id: Long): Int
+
     @Query("UPDATE tasks SET is_active = :active WHERE id = :id")
     suspend fun setActive(id: Long, active: Boolean): Int
 }

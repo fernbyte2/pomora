@@ -126,6 +126,8 @@ class PomoraApplication : Application() {
         _vibrationOnMillis.value = applied.vibrationOnMillis
         _vibrationOffMillis.value = applied.vibrationOffMillis
         _vibrationAmplitude.value = applied.vibrationAmplitude
+        _keepScreenOn.value = applied.keepScreenOn
+        _blurEffectsEnabled.value = applied.blurEffectsEnabled
         if (timerControllerInitialized) {
             timerController.refreshNotificationLanguage()
             timerController.syncDnd()
@@ -241,6 +243,16 @@ class PomoraApplication : Application() {
 
     /** 振动强度；-1 表示交给系统。 */
     val vibrationAmplitude: StateFlow<Int> = _vibrationAmplitude.asStateFlow()
+
+    private val _keepScreenOn = MutableStateFlow(false)
+
+    /** 计时期间是否保持屏幕常亮（默认关）。 */
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private val _blurEffectsEnabled = MutableStateFlow(true)
+
+    /** 是否启用毛玻璃与动态背景效果（默认开）。 */
+    val blurEffectsEnabled: StateFlow<Boolean> = _blurEffectsEnabled.asStateFlow()
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -379,6 +391,16 @@ class PomoraApplication : Application() {
         appScope.launch { settings.setVibrationAmplitude(amplitude) }
     }
 
+    fun setKeepScreenOn(enabled: Boolean) {
+        _keepScreenOn.value = enabled
+        appScope.launch { settings.setKeepScreenOn(enabled) }
+    }
+
+    fun setBlurEffectsEnabled(enabled: Boolean) {
+        _blurEffectsEnabled.value = enabled
+        appScope.launch { settings.setBlurEffectsEnabled(enabled) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         FileLogger.init(this)
@@ -411,6 +433,8 @@ class PomoraApplication : Application() {
                     _vibrationOnMillis.value = s.vibrationOnMillis
                     _vibrationOffMillis.value = s.vibrationOffMillis
                     _vibrationAmplitude.value = s.vibrationAmplitude
+                    _keepScreenOn.value = s.keepScreenOn
+                    _blurEffectsEnabled.value = s.blurEffectsEnabled
                     if (!firstSettingsLoaded.isCompleted) {
                         firstSettingsLoaded.complete(Unit)
                     }
