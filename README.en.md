@@ -24,8 +24,8 @@
 Pomora is a **Pomodoro technique timer** that follows the visual language of Xiaomi HyperOS: full-bleed white cards, oversized headings, capsule-shaped buttons, and a floating tab bar with real backdrop blur and velocity-driven follow animation. The four pages — Timer, Tasks, Stats, Settings — switch by horizontal paging.
 
 - **Ending means "ring, then stop"**: when time is up the alarm rings first, and the phase only ends once the ringtone stops. Whether the next phase starts automatically is a setting, not a forced chain.
-- **Timers bind to tasks**: tap the session card on the Timer screen to switch, clear, or quick-create a task; completed focus periods increment that task's pomodoro count, and deleting a task keeps its history.
-- **Stats that go down to the hour**: beyond Today / Last 7 Days / Last 30 Days / Last Year, range detail pages show per-day bars, a 24-hour distribution, and your most focused slot — plus a Focus History screen to inspect and delete individual records.
+- **Timers bind to tasks**: tap the session card on the Timer screen to switch, clear, or quick-create a task; set optional target pomodoros (`2/4` progress) and archive finished tasks into a collapsible section without losing history.
+- **Stats by hour, task, and habit**: beyond Today / Last 7 Days / Last 30 Days / Last Year, Pomora tracks current and longest goal streaks, renders a custom Canvas focus heatmap, breaks down focus time by task, and includes a Focus History screen to inspect or delete individual records.
 - **Glass has thickness**: the tab bar and About cards use real backdrop blur, and the capsule lens refracts through an AGSL shader. Android 13+ includes a toggle for frosted glass and dynamic backgrounds that respects system "Remove animations"; below API 33 it degrades cleanly to translucent solid colors.
 
 > Unofficial app, not affiliated with Xiaomi. It does not connect to the network or upload anything; all records stay on your device.
@@ -34,8 +34,8 @@ Pomora is a **Pomodoro technique timer** that follows the visual language of Xia
 
 - **Timer**: focus 25 min / short break 5 min / long break 15 min, with adjustable durations and long-break interval. Tap the session card to switch or quick-create tasks, control Pause / Resume / Skip directly from the notification shade, and optionally keep the screen on while timing.
 - **Alerts**: ringtone + vibration when a phase ends. The ringtone uses its own audio stream (following alarm volume) and switches to the media stream in headphone mode to avoid speaker blast. Optionally enter Do Not Disturb while focusing.
-- **Tasks**: create / edit / delete with title, description, and completed pomodoro count. Tap a card to make it the current task; tap again to clear.
-- **Stats**: today's focus and break time, daily goal progress bar, and Last 7 Days / Last 30 Days / Last Year trends powered by DST-safe `java.time` calendar boundaries. Tap a range card for detailed breakdowns, or open Focus History to review and delete individual sessions (syncing task pomodoro counts).
+- **Tasks**: create / edit / archive / restore / delete with optional target pomodoros (`2/4` progress). Archiving folds completed tasks away and unbinds active timers automatically; tap a card to make it the current task, tap again to clear.
+- **Stats**: today's focus and break time, current & longest streaks, daily goal progress bar, Last 7 Days / Last 30 Days / Last Year trends powered by DST-safe `java.time` calendar boundaries, and a custom Canvas focus heatmap. Tap a range card for detailed breakdowns including per-task focus distribution, or open Focus History to review and delete individual sessions (syncing task pomodoro counts).
 - **Backup**: export every task, session, and app setting (schema v2) to a single JSON file with a pre-import preview dialog, while remaining backwards compatible with legacy schema v1 backups; Android cloud auto-backup is disabled so local JSON backup stays the single source of truth for migration
 - **Appearance**: follow system / light / dark, with a fixed tomato red `#E5484D` accent (no wallpaper-based color extraction), plus a frosted glass & dynamic background toggle on Android 13+ that follows system reduced-motion settings.
 - **Language**: English and Simplified Chinese, switchable inside the app without changing the system language.

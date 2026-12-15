@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 /**
  * 任务。
  *
- * 字段与计划文档保持一致：id / title / description / created_at / completed_pomodoros / is_active。
+ * v1.4.0（Room v4）新增 [targetPomodoros] 与 [isArchived]，均提供默认值以保持
+ * Backup schema v1 / v2 反序列化向下兼容。
  */
 @Entity(tableName = "tasks")
 @Serializable
@@ -22,5 +23,11 @@ data class Task(
     @ColumnInfo(name = "completed_pomodoros")
     val completedPomodoros: Int = 0,
     @ColumnInfo(name = "is_active")
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    /** 目标番茄数（0 表示不设目标，范围 0..99）。 */
+    @ColumnInfo(name = "target_pomodoros", defaultValue = "0")
+    val targetPomodoros: Int = 0,
+    /** 是否已归档（归档任务从主列表折叠隐藏，但完整保留历史会话与备份导出）。 */
+    @ColumnInfo(name = "is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
 )

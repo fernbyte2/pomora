@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.data.db.TaskFocusAggregate
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.firstCard
 import io.github.fernbyte2.pomora.ui.util.nextCard
@@ -28,6 +30,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.LocalDate
 
 /**
  * 区间详情页（二级）：统计 → 点某张区间卡进来。
@@ -49,14 +52,20 @@ fun StatsDetailScreen(
     val context = LocalContext.current
     val app = context.applicationContext as io.github.fernbyte2.pomora.PomoraApplication
     val repository = app.sessionRepository
+    val dailyGoalMinutes by app.dailyGoalMinutes.collectAsStateWithLifecycle()
+    val today = remember(range) { LocalDate.now() }
 
     var stats by remember(range) { mutableStateOf<RangeStats?>(null) }
+    var taskStats by remember(range) { mutableStateOf<List<TaskFocusAggregate>>(emptyList()) }
     LaunchedEffect(range) {
-        stats = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             val daily = repository.getDailyMinutes(days = range.days)
             val hourly = repository.getFocusMinutesByHour(days = range.days)
-            RangeStats(range = range, dailyMinutes = daily, hourMinutes = hourly)
+            val byTask = repository.getFocusByTaskInLastDays(days = range.days)
+            RangeStats(range = range, dailyMinutes = daily, hourMinutes = hourly) to byTask
         }
+        stats = loaded.first
+        taskStats = loaded.second
     }
     val resolved = stats ?: RangeStats(range)
 
@@ -181,6 +190,22 @@ fun StatsDetailScreen(
                     }
                 }
             }
+        }
+
+        if (range == StatsRange.Year) {
+            item(key = "year_heatmap") {
+                HeatmapCard(
+                    dailyMinutes = resolved.dailyMinutes,
+                    today = today,
+                    dailyGoalMinutes = dailyGoalMinutes,
+                    weeks = 53,
+                    title = stringResource(R.string.stats_heatmap_year_title),
+                )
+            }
+        }
+
+        item(key = "tasks_breakdown") {
+            TaskStatsCard(items = taskStats)
         }
     }
 }

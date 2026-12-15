@@ -449,13 +449,18 @@ private fun TimerTaskPickerDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(tasks, key = { it.id }) { task ->
-                        TaskPickerRow(
-                            title = task.title,
-                            trailingText = pluralStringResource(
+                        val countLabel = if (task.targetPomodoros > 0) {
+                            "${task.completedPomodoros}/${task.targetPomodoros}"
+                        } else {
+                            pluralStringResource(
                                 R.plurals.duration_pomodoros,
                                 task.completedPomodoros,
                                 task.completedPomodoros,
-                            ),
+                            )
+                        }
+                        TaskPickerRow(
+                            title = task.title,
+                            trailingText = countLabel,
                             selected = task.id == selectedTaskId,
                             onClick = { onSelectTask(task) },
                         )

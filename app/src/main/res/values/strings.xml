@@ -86,6 +86,15 @@
     <string name="tasks_dialog_edit_title">Edit Task</string>
     <string name="tasks_field_title">Task name</string>
     <string name="tasks_field_description">Description (optional)</string>
+    <string name="tasks_field_target_pomodoros">Target pomodoros</string>
+    <string name="tasks_target_none">No target</string>
+    <string name="tasks_target_value">%1$d pomodoros</string>
+    <string name="tasks_action_archive">Archive task</string>
+    <string name="tasks_action_unarchive">Restore</string>
+    <string name="tasks_archived_header">Archived (%1$d)</string>
+    <string name="tasks_archived_expand">Show</string>
+    <string name="tasks_archived_collapse">Hide</string>
+    <string name="tasks_archived_badge">Archived</string>
     <string name="tasks_delete_title">Delete Task</string>
     <string name="tasks_delete_summary">Pomora history for \"%1$s\" will be kept, and the task itself will be deleted.</string>
 
@@ -134,6 +143,29 @@
     <string name="stats_chart_bar_summary">%1$s: total focus %2$s, daily average %3$s</string>
     <string name="stats_chart_hour_summary_peak">24-hour focus distribution, most focused hour: %1$s</string>
     <string name="stats_chart_hour_summary_empty">24-hour focus distribution, not enough data yet</string>
+    <string name="stats_task_breakdown_title">Focus by Task</string>
+    <string name="stats_task_breakdown_all_time_title">All-Time Focus by Task</string>
+    <string name="stats_task_unlinked_or_deleted">Unlinked or deleted tasks</string>
+    <string name="stats_task_breakdown_expand_all">Show all (%1$d)</string>
+    <string name="stats_task_breakdown_collapse">Show less</string>
+    <string name="stats_streak_current">Current Streak</string>
+    <string name="stats_streak_longest">Longest Streak</string>
+    <plurals name="stats_streak_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stats_streak_today_reached">Reached today</string>
+    <string name="stats_streak_keep_today">Complete today to keep streak</string>
+    <string name="stats_heatmap_title">Focus Heatmap</string>
+    <string name="stats_heatmap_year_title">Annual Focus Heatmap</string>
+    <plurals name="stats_heatmap_active_days">
+        <item quantity="one">%1$d active day</item>
+        <item quantity="other">%1$d active days</item>
+    </plurals>
+    <string name="stats_heatmap_tap_hint">Tap a cell to inspect date and duration</string>
+    <string name="stats_heatmap_less">Less</string>
+    <string name="stats_heatmap_more">More</string>
+    <string name="stats_heatmap_summary">Focus heatmap over %1$d weeks: %2$d active days, total %3$s</string>
 
     <!-- Session History -->
     <string name="session_history_title">Focus History</string>

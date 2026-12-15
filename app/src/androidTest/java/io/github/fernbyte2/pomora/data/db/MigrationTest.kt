@@ -161,6 +161,78 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate3To4_addsTargetPomodorosAndIsArchivedWithDefaults() {
+        helper.createDatabase(TEST_DB, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, created_at, completed_pomodoros, is_active) " +
+                    "VALUES (1, '旧任务', 'v1.3.0', 1700000000000, 3, 1)"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            Migrations.MIGRATION_3_4,
+        )
+
+        migrated.query(
+            "SELECT title, completed_pomodoros, target_pomodoros, is_archived FROM tasks WHERE id = 1"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("旧任务", cursor.getString(0))
+            assertEquals(3, cursor.getInt(1))
+            assertEquals(0, cursor.getInt(2))
+            assertEquals(0, cursor.getInt(3))
+        }
+    }
+
+    @Test
+    fun migrate1To4_fullChain_keepsOldDataIntact() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, created_at, completed_pomodoros, is_active) " +
+                    "VALUES (1, '全链路任务', 'v1.0.2', 1700000000000, 5, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO sessions (id, task_id, start_time, duration_minutes, status, completed_at) " +
+                    "VALUES (10, 1, 1700000000000, 25, 'COMPLETED', 1700001500000)"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            Migrations.MIGRATION_1_2,
+            Migrations.MIGRATION_2_3,
+            Migrations.MIGRATION_3_4,
+        )
+
+        migrated.query(
+            "SELECT title, completed_pomodoros, target_pomodoros, is_archived FROM tasks WHERE id = 1"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("全链路任务", cursor.getString(0))
+            assertEquals(5, cursor.getInt(1))
+            assertEquals(0, cursor.getInt(2))
+            assertEquals(0, cursor.getInt(3))
+        }
+
+        migrated.query(
+            "SELECT id, task_id, duration_minutes, status, phase, completion_key FROM sessions WHERE id = 10"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(10L, cursor.getLong(0))
+            assertEquals(1L, cursor.getLong(1))
+            assertEquals(25, cursor.getInt(2))
+            assertEquals("COMPLETED", cursor.getString(3))
+            assertEquals("WORK", cursor.getString(4))
+            assertTrue(cursor.isNull(5))
+        }
+    }
+
     private companion object {
         const val TEST_DB = "pomora-migration-test.db"
     }

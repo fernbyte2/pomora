@@ -12,6 +12,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 2 → 3：会话表补一列 `completion_key`（幂等键）与两条索引。
  * 索引名必须与 Room 自动生成的完全一致（见 `schemas/…/3.json`），否则迁移完成后
  * 的 `validateMigration` 会判定 schema 不匹配而直接崩溃。
+ *
+ * 3 → 4：任务表补两列 `target_pomodoros`（默认 0）与 `is_archived`（默认 0）。
  */
 object Migrations {
 
@@ -34,6 +36,17 @@ object Migrations {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_sessions_status_start_time` " +
                     "ON `sessions` (`status`, `start_time`)"
+            )
+        }
+    }
+
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE tasks ADD COLUMN target_pomodoros INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE tasks ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0"
             )
         }
     }

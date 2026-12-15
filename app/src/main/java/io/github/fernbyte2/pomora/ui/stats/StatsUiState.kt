@@ -7,8 +7,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalResources
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.data.db.TaskFocusAggregate
 import io.github.fernbyte2.pomora.data.repository.DailyMinutes
 import io.github.fernbyte2.pomora.data.repository.StatsOverview
+import io.github.fernbyte2.pomora.util.StreakCalculator
+import io.github.fernbyte2.pomora.util.StreakStats
+import java.time.LocalDate
 
 /**
  * 统计页的时间跨度（近 7 天 / 近 30 天 / 近 1 年）。
@@ -181,10 +185,27 @@ data class StatsUiState(
     val ranges: Map<StatsRange, RangeStats> = RangeStats.EmptyRanges,
     val dailyGoalMinutes: Int = 0,
     val totalFocusMinutes: Int = 0,
-    val totalCount: Int = 0
+    val totalCount: Int = 0,
+    val todayDate: LocalDate = LocalDate.now(),
+    val streak: StreakStats = StreakStats(),
+    val allTimeDailyFocus: Map<LocalDate, Int> = emptyMap(),
+    val allTimeTaskStats: List<TaskFocusAggregate> = emptyList(),
 ) {
     fun statsOf(range: StatsRange): RangeStats =
         ranges[range] ?: RangeStats.EmptyRanges.getValue(range)
+
+    /** 每日目标变更时按最新口径即时重算连续打卡（不重查数据库）。 */
+    fun withDailyGoal(goalMinutes: Int): StatsUiState {
+        if (dailyGoalMinutes == goalMinutes) return this
+        return copy(
+            dailyGoalMinutes = goalMinutes,
+            streak = StreakCalculator.calculate(
+                dailyFocusByDate = allTimeDailyFocus,
+                today = todayDate,
+                dailyGoalMinutes = goalMinutes,
+            ),
+        )
+    }
 
     /** 今日目标完成度 0..1；没设目标时为 0。 */
     val goalProgress: Float = if (dailyGoalMinutes <= 0) {
@@ -216,6 +237,11 @@ data class StatsUiState(
                     dailyMinutes = year,
                 ),
             )
+            val streak = StreakCalculator.calculate(
+                dailyFocusByDate = overview.allTimeDailyFocus,
+                today = overview.todayDate,
+                dailyGoalMinutes = dailyGoalMinutes,
+            )
             return StatsUiState(
                 todayFocusMinutes = overview.todayFocusMinutes,
                 todayBreakMinutes = overview.todayBreakMinutes,
@@ -224,6 +250,10 @@ data class StatsUiState(
                 dailyGoalMinutes = dailyGoalMinutes,
                 totalFocusMinutes = overview.totalFocusMinutes,
                 totalCount = overview.totalCount,
+                todayDate = overview.todayDate,
+                streak = streak,
+                allTimeDailyFocus = overview.allTimeDailyFocus,
+                allTimeTaskStats = overview.allTimeTaskStats,
             )
         }
     }

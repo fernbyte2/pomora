@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.nextCard
+import io.github.fernbyte2.pomora.util.StreakStats
 import io.github.fernbyte2.pomora.util.formatMinutesText
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -96,6 +97,10 @@ fun StatsScreen(
             }
         }
 
+        item(key = "streak") {
+            StreakRow(streak = state.streak)
+        }
+
         if (state.dailyGoalMinutes > 0) {
             item(key = "goal") {
                 Card(modifier = Modifier.nextCard().fillMaxWidth()) {
@@ -151,12 +156,99 @@ fun StatsScreen(
             }
         }
 
+        item(key = "heatmap") {
+            HeatmapCard(
+                dailyMinutes = state.statsOf(StatsRange.Year).dailyMinutes,
+                today = state.todayDate,
+                dailyGoalMinutes = state.dailyGoalMinutes,
+                weeks = 20,
+            )
+        }
+
         item(key = "lifetime") {
             LifetimeCard(
                 totalFocusMinutes = state.totalFocusMinutes,
                 totalCount = state.totalCount,
                 onClick = onOpenHistory,
             )
+        }
+
+        if (state.allTimeTaskStats.isNotEmpty()) {
+            item(key = "all_time_tasks") {
+                TaskStatsCard(
+                    items = state.allTimeTaskStats,
+                    title = stringResource(R.string.stats_task_breakdown_all_time_title),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakRow(streak: StreakStats) {
+    Row(
+        modifier = Modifier
+            .nextCard()
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StreakStatCard(
+            label = stringResource(R.string.stats_streak_current),
+            days = streak.currentStreak,
+            subtitle = when {
+                streak.todayReached -> stringResource(R.string.stats_streak_today_reached)
+                streak.currentStreak > 0 -> stringResource(R.string.stats_streak_keep_today)
+                else -> null
+            },
+            accent = streak.currentStreak > 0,
+            modifier = Modifier.weight(1f),
+        )
+        StreakStatCard(
+            label = stringResource(R.string.stats_streak_longest),
+            days = streak.longestStreak,
+            subtitle = null,
+            accent = false,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StreakStatCard(
+    label: String,
+    days: Int,
+    subtitle: String?,
+    accent: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = pluralStringResource(R.plurals.stats_streak_days, days, days),
+                style = MiuixTheme.textStyles.title3,
+                color = if (accent) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceContainer
+                },
+            )
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
     }
 }

@@ -83,6 +83,15 @@
     <string name="tasks_dialog_edit_title">编辑任务</string>
     <string name="tasks_field_title">任务名称</string>
     <string name="tasks_field_description">描述（可选）</string>
+    <string name="tasks_field_target_pomodoros">预计番茄数</string>
+    <string name="tasks_target_none">不设目标</string>
+    <string name="tasks_target_value">%1$d 个番茄</string>
+    <string name="tasks_action_archive">归档任务</string>
+    <string name="tasks_action_unarchive">恢复</string>
+    <string name="tasks_archived_header">已归档（%1$d）</string>
+    <string name="tasks_archived_expand">展开</string>
+    <string name="tasks_archived_collapse">收起</string>
+    <string name="tasks_archived_badge">已归档</string>
     <string name="tasks_delete_title">删除任务</string>
     <string name="tasks_delete_summary">「%1$s」的番茄记录会保留，任务本身会被删除。</string>
 
@@ -130,6 +139,27 @@
     <string name="stats_chart_bar_summary">%1$s共专注 %2$s，日均 %3$s</string>
     <string name="stats_chart_hour_summary_peak">24 小时专注分布，最专注的时段：%1$s</string>
     <string name="stats_chart_hour_summary_empty">24 小时专注分布，暂无足够数据</string>
+    <string name="stats_task_breakdown_title">任务分布</string>
+    <string name="stats_task_breakdown_all_time_title">全部任务分布</string>
+    <string name="stats_task_unlinked_or_deleted">未关联或已删除任务</string>
+    <string name="stats_task_breakdown_expand_all">展开全部（共 %1$d 项）</string>
+    <string name="stats_task_breakdown_collapse">收起</string>
+    <string name="stats_streak_current">当前连续</string>
+    <string name="stats_streak_longest">最长连续</string>
+    <plurals name="stats_streak_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <string name="stats_streak_today_reached">今日已达标</string>
+    <string name="stats_streak_keep_today">今日完成后延续</string>
+    <string name="stats_heatmap_title">专注热力图</string>
+    <string name="stats_heatmap_year_title">年度专注热力图</string>
+    <plurals name="stats_heatmap_active_days">
+        <item quantity="other">活跃 %1$d 天</item>
+    </plurals>
+    <string name="stats_heatmap_tap_hint">点击任意格子查看日期与专注时长</string>
+    <string name="stats_heatmap_less">少</string>
+    <string name="stats_heatmap_more">多</string>
+    <string name="stats_heatmap_summary">近 %1$d 周专注热力图，活跃 %2$d 天，共专注 %3$s</string>
 
     <!-- Session History -->
     <string name="session_history_title">专注记录明细</string>

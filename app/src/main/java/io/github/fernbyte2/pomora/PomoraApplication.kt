@@ -450,7 +450,7 @@ class PomoraApplication : Application() {
         appScope.launch {
             runCatching {
                 database.invalidationTracker.addObserver(
-                    object : InvalidationTracker.Observer(arrayOf("sessions")) {
+                    object : InvalidationTracker.Observer(arrayOf("sessions", "tasks")) {
                         override fun onInvalidated(tables: Set<String>) {
                             _sessionsRevision.update { it + 1L }
                         }

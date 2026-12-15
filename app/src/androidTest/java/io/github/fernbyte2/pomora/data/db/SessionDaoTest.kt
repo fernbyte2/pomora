@@ -11,7 +11,9 @@ import io.github.fernbyte2.pomora.util.DateTimeUtils
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +128,74 @@ class SessionDaoTest {
         val count = sessionDao.countInRange(SessionStatus.COMPLETED, SessionPhase.WORK, base, base + dayMillis)
 
         assertEquals(2, count)
+    }
+
+    @Test
+    fun focusByTaskInRange_aggregatesActiveArchivedDeletedAndUnlinkedAccurately() = runBlocking {
+        val base = 1_700_000_000_000L
+        val from = base
+        val to = base + dayMillis
+
+        val activeTaskId = taskDao.insert(Task(title = "活跃任务", targetPomodoros = 4))
+        val archivedTaskId = taskDao.insert(Task(title = "归档任务", isArchived = true))
+        val deletedTaskId = taskDao.insert(Task(title = "待删除任务"))
+
+        // 活跃任务：25 + 30 = 55 分钟（2 次）
+        sessionDao.insert(PomoraSession(taskId = activeTaskId, startTime = base + 1_000L, durationMinutes = 25, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+        sessionDao.insert(PomoraSession(taskId = activeTaskId, startTime = base + 2_000L, durationMinutes = 30, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+        // 活跃任务的休息与放弃（必须排除）
+        sessionDao.insert(PomoraSession(taskId = activeTaskId, startTime = base + 3_000L, durationMinutes = 5, status = SessionStatus.COMPLETED, phase = SessionPhase.BREAK))
+        sessionDao.insert(PomoraSession(taskId = activeTaskId, startTime = base + 4_000L, durationMinutes = 10, status = SessionStatus.CANCELLED, phase = SessionPhase.WORK))
+        // 区间之外（必须排除）
+        sessionDao.insert(PomoraSession(taskId = activeTaskId, startTime = base - 1_000L, durationMinutes = 99, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+
+        // 归档任务：40 分钟（1 次），必须保留历史且带 isArchived = true
+        sessionDao.insert(PomoraSession(taskId = archivedTaskId, startTime = base + 5_000L, durationMinutes = 40, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+
+        // 已删除任务（20 分钟）+ 未关联任务（15 分钟） -> 统一归入 taskId == null（35 分钟，2 次）
+        sessionDao.insert(PomoraSession(taskId = deletedTaskId, startTime = base + 6_000L, durationMinutes = 20, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+        sessionDao.insert(PomoraSession(taskId = null, startTime = base + 7_000L, durationMinutes = 15, status = SessionStatus.COMPLETED, phase = SessionPhase.WORK))
+        taskDao.deleteById(deletedTaskId)
+
+        val byTask = sessionDao.focusByTaskInRange(
+            status = SessionStatus.COMPLETED,
+            phase = SessionPhase.WORK,
+            from = from,
+            to = to,
+        )
+        val rangeTotal = sessionDao.sumMinutes(
+            status = SessionStatus.COMPLETED,
+            phase = SessionPhase.WORK,
+            from = from,
+            to = to,
+        )
+
+        assertEquals(3, byTask.size)
+        // 按时长降序：55 -> 40 -> 35
+        assertEquals(activeTaskId, byTask[0].taskId)
+        assertEquals("活跃任务", byTask[0].taskTitle)
+        assertFalse(byTask[0].isArchived)
+        assertEquals(55, byTask[0].totalMinutes)
+        assertEquals(2, byTask[0].completedCount)
+
+        assertEquals(archivedTaskId, byTask[1].taskId)
+        assertEquals("归档任务", byTask[1].taskTitle)
+        assertTrue(byTask[1].isArchived)
+        assertEquals(40, byTask[1].totalMinutes)
+        assertEquals(1, byTask[1].completedCount)
+
+        assertNull(byTask[2].taskId)
+        assertNull(byTask[2].taskTitle)
+        assertFalse(byTask[2].isArchived)
+        assertEquals(35, byTask[2].totalMinutes)
+        assertEquals(2, byTask[2].completedCount)
+
+        // 各任务分项时长之和必须 100% 等于区间总专注时长。
+        assertEquals(rangeTotal, byTask.sumOf { it.totalMinutes })
+
+        // 全历史版本包含区间外的 99 分钟。
+        val allByTask = sessionDao.focusByTaskAll(SessionStatus.COMPLETED, SessionPhase.WORK)
+        assertEquals(154, allByTask.first { it.taskId == activeTaskId }.totalMinutes)
     }
 
     @Test

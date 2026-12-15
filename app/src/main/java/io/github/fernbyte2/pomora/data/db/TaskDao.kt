@@ -14,6 +14,15 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY created_at DESC")
     fun observeAll(): Flow<List<Task>>
 
+    /** 未归档任务（任务页主列表与计时页快捷选任务弹窗使用）。 */
+    @Query("SELECT * FROM tasks WHERE is_archived = 0 ORDER BY created_at DESC")
+    fun observeActive(): Flow<List<Task>>
+
+    /** 已归档任务（任务页底部折叠分组使用）。 */
+    @Query("SELECT * FROM tasks WHERE is_archived = 1 ORDER BY created_at DESC")
+    fun observeArchived(): Flow<List<Task>>
+
+    /** 全部任务（含已归档），供备份导出完整保留。 */
     @Query("SELECT * FROM tasks ORDER BY created_at DESC")
     suspend fun getAll(): List<Task>
 
@@ -42,4 +51,7 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET is_active = :active WHERE id = :id")
     suspend fun setActive(id: Long, active: Boolean): Int
+
+    @Query("UPDATE tasks SET is_archived = :archived WHERE id = :id")
+    suspend fun setArchived(id: Long, archived: Boolean): Int
 }

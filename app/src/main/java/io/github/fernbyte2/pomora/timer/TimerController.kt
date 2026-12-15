@@ -385,7 +385,7 @@ class TimerController(
         scope.launch {
             val currentId = selectedTaskId ?: return@launch
             val matched = restoredTasks.firstOrNull { it.id == currentId }
-            if (matched == null) {
+            if (matched == null || matched.isArchived) {
                 attachTask(null, null)
             } else if (matched.title != taskTitle) {
                 attachTask(matched.id, matched.title)

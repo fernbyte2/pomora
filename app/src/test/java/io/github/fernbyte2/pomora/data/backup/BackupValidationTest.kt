@@ -46,7 +46,14 @@ class BackupValidationTest {
         appVersion = "1.2.0",
         createdAt = 1_700_000_000_000L,
         tasks = listOf(
-            Task(id = 1L, title = "写文档", description = "v1.2.0", completedPomodoros = 2),
+            Task(
+                id = 1L,
+                title = "写文档",
+                description = "v1.4.0",
+                completedPomodoros = 2,
+                targetPomodoros = 4,
+                isArchived = true,
+            ),
         ),
         sessions = listOf(
             PomoraSession(
@@ -110,6 +117,9 @@ class BackupValidationTest {
         assertTrue(payload.sessions.all { it.completionKey == null })
         assertEquals("LegacyTaskA", payload.tasks.first { it.id == 1L }.title)
         assertEquals(3, payload.tasks.first { it.id == 1L }.completedPomodoros)
+        // 旧版备份缺少 v1.4.0 新增字段时自动回退默认值 0 / false。
+        assertEquals(0, payload.tasks.first { it.id == 1L }.targetPomodoros)
+        assertFalse(payload.tasks.first { it.id == 1L }.isArchived)
 
         assertEquals(1, preview.schemaVersion)
         assertNull(preview.appVersion)
@@ -329,6 +339,8 @@ class BackupValidationTest {
         assertEquals(1, payload.sessions.size)
         assertNull(payload.sessions.first().completionKey)
         assertEquals(3, payload.tasks.first().completedPomodoros)
+        assertEquals(0, payload.tasks.first().targetPomodoros)
+        assertFalse(payload.tasks.first().isArchived)
         assertNull(payload.settings)
     }
 

@@ -145,6 +145,49 @@ interface SessionDao {
         to: Long
     ): List<HourBucket>
 
+    @Query(
+        "SELECT s.task_id AS taskId, t.title AS taskTitle, " +
+            "COALESCE(t.is_archived, 0) AS isArchived, " +
+            "COALESCE(SUM(s.duration_minutes), 0) AS totalMinutes, " +
+            "COUNT(*) AS completedCount " +
+            "FROM sessions s LEFT JOIN tasks t ON s.task_id = t.id " +
+            "WHERE s.status = :status AND s.phase = :phase " +
+            "AND s.start_time >= :from AND s.start_time < :to " +
+            "GROUP BY s.task_id " +
+            "ORDER BY totalMinutes DESC"
+    )
+    suspend fun focusByTaskInRange(
+        status: SessionStatus,
+        phase: SessionPhase,
+        from: Long,
+        to: Long,
+    ): List<TaskFocusAggregate>
+
+    @Query(
+        "SELECT s.task_id AS taskId, t.title AS taskTitle, " +
+            "COALESCE(t.is_archived, 0) AS isArchived, " +
+            "COALESCE(SUM(s.duration_minutes), 0) AS totalMinutes, " +
+            "COUNT(*) AS completedCount " +
+            "FROM sessions s LEFT JOIN tasks t ON s.task_id = t.id " +
+            "WHERE s.status = :status AND s.phase = :phase " +
+            "GROUP BY s.task_id " +
+            "ORDER BY totalMinutes DESC"
+    )
+    suspend fun focusByTaskAll(
+        status: SessionStatus,
+        phase: SessionPhase,
+    ): List<TaskFocusAggregate>
+
+    /** 全历史已完成专注的时间切片（轻量列投影，供 StreakCalculator 按自然日聚合）。 */
+    @Query(
+        "SELECT start_time AS startTime, duration_minutes AS durationMinutes " +
+            "FROM sessions WHERE status = :status AND phase = :phase"
+    )
+    suspend fun getTimeSlicesAll(
+        status: SessionStatus,
+        phase: SessionPhase,
+    ): List<SessionTimeSlice>
+
     @Query("DELETE FROM sessions")
     suspend fun deleteAll()
 }
@@ -153,6 +196,21 @@ interface SessionDao {
 data class SessionTotals(
     val totalMinutes: Int,
     val totalCount: Int,
+)
+
+/** 按任务聚合的专注统计项（`taskId == null` 表示未关联或已删除任务）。 */
+data class TaskFocusAggregate(
+    val taskId: Long?,
+    val taskTitle: String?,
+    val isArchived: Boolean,
+    val totalMinutes: Int,
+    val completedCount: Int,
+)
+
+/** 仅含开始时间与时长的轻量投影，供全历史连续打卡（Streak）统计使用。 */
+data class SessionTimeSlice(
+    val startTime: Long,
+    val durationMinutes: Int,
 )
 
 /** 会话明细（联表带任务标题），供专注记录明细页展示与事务性删除。 */

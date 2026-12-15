@@ -1,6 +1,7 @@
 package io.github.fernbyte2.pomora.ui.tasks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,18 +10,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.repository.TaskRepository
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
 import io.github.fernbyte2.pomora.ui.util.firstCard
 import io.github.fernbyte2.pomora.ui.util.nextCard
@@ -41,6 +48,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -49,8 +57,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun TasksScreen(viewModel: TasksViewModel = viewModel()) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val archivedTasks by viewModel.archivedTasks.collectAsStateWithLifecycle()
     val selectedTaskId by viewModel.selectedTaskId.collectAsStateWithLifecycle()
     val dialog by viewModel.dialog.collectAsStateWithLifecycle()
+    var archivedExpanded by rememberSaveable { mutableStateOf(false) }
 
     PageScaffold(
         title = stringResource(R.string.tasks_title),
@@ -61,7 +71,7 @@ fun TasksScreen(viewModel: TasksViewModel = viewModel()) {
             )
         },
     ) {
-        if (tasks.isEmpty()) {
+        if (tasks.isEmpty() && archivedTasks.isEmpty()) {
             item(key = "empty") {
                 Box(
                     modifier = Modifier.fillParentMaxSize(),
@@ -71,15 +81,48 @@ fun TasksScreen(viewModel: TasksViewModel = viewModel()) {
                 }
             }
         } else {
-            itemsIndexed(tasks, key = { _, task -> task.id }) { index, task ->
-                TaskCard(
-                    task = task,
-                    selected = task.id == selectedTaskId,
-                    modifier = if (index == 0) Modifier.firstCard() else Modifier.nextCard(),
-                    onSelect = { viewModel.toggleSelection(task) },
-                    onEdit = { viewModel.openEdit(task) },
-                    onDelete = { viewModel.requestDelete(task) },
-                )
+            if (tasks.isEmpty()) {
+                item(key = "empty_active") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyTasks(onCreate = viewModel::openCreate)
+                    }
+                }
+            } else {
+                itemsIndexed(tasks, key = { _, task -> task.id }) { index, task ->
+                    TaskCard(
+                        task = task,
+                        selected = task.id == selectedTaskId,
+                        modifier = if (index == 0) Modifier.firstCard() else Modifier.nextCard(),
+                        onSelect = { viewModel.toggleSelection(task) },
+                        onEdit = { viewModel.openEdit(task) },
+                        onDelete = { viewModel.requestDelete(task) },
+                    )
+                }
+            }
+
+            if (archivedTasks.isNotEmpty()) {
+                item(key = "archived_header") {
+                    ArchivedSectionHeader(
+                        count = archivedTasks.size,
+                        expanded = archivedExpanded,
+                        onToggle = { archivedExpanded = !archivedExpanded },
+                    )
+                }
+                if (archivedExpanded) {
+                    items(archivedTasks, key = { task -> "archived_${task.id}" }) { task ->
+                        ArchivedTaskCard(
+                            task = task,
+                            modifier = Modifier.nextCard(),
+                            onRestore = { viewModel.unarchive(task) },
+                            onDelete = { viewModel.requestDelete(task) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -88,7 +131,12 @@ fun TasksScreen(viewModel: TasksViewModel = viewModel()) {
         is TaskDialog.Editor -> TaskEditorDialog(
             task = current.task,
             onDismiss = viewModel::dismissDialog,
-            onSave = { title, description -> viewModel.save(current.task, title, description) },
+            onSave = { title, description, target ->
+                viewModel.save(current.task, title, description, target)
+            },
+            onArchive = current.task?.takeIf { !it.isArchived }?.let { task ->
+                { viewModel.archive(task) }
+            },
         )
 
         is TaskDialog.DeleteConfirm -> TaskDeleteDialog(
@@ -111,6 +159,12 @@ private fun TaskCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
+    val reachedGoal = task.targetPomodoros > 0 && task.completedPomodoros >= task.targetPomodoros
+    val countText = if (task.targetPomodoros > 0) {
+        "${task.completedPomodoros}/${task.targetPomodoros}"
+    } else {
+        "${task.completedPomodoros}"
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -160,9 +214,9 @@ private fun TaskCard(
 
             Spacer(Modifier.size(8.dp))
             Text(
-                text = "${task.completedPomodoros}",
+                text = countText,
                 style = MiuixTheme.textStyles.headline2,
-                color = colors.onSurfaceContainerVariant,
+                color = if (reachedGoal) colors.primary else colors.onSurfaceContainerVariant,
                 maxLines = 1,
             )
             Spacer(Modifier.size(4.dp))
@@ -178,6 +232,119 @@ private fun TaskCard(
                     tint = colors.onSurfaceVariantActions,
                 )
             }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Delete,
+                    contentDescription = stringResource(R.string.action_delete),
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.onSurfaceVariantActions,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchivedSectionHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.tasks_archived_header, count),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = if (expanded) {
+                stringResource(R.string.tasks_archived_collapse)
+            } else {
+                stringResource(R.string.tasks_archived_expand)
+            },
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.size(4.dp))
+        Icon(
+            imageVector = MiuixIcons.ChevronForward,
+            contentDescription = null,
+            modifier = Modifier
+                .size(16.dp)
+                .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+            tint = colors.onSurfaceVariantActions,
+        )
+    }
+}
+
+@Composable
+private fun ArchivedTaskCard(
+    task: Task,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val countText = if (task.targetPomodoros > 0) {
+        "${task.completedPomodoros}/${task.targetPomodoros}"
+    } else {
+        "${task.completedPomodoros}"
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    style = MiuixTheme.textStyles.main,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (task.description.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = task.description,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = countText,
+                style = MiuixTheme.textStyles.main,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
+            Spacer(Modifier.size(8.dp))
+            TextButton(
+                text = stringResource(R.string.tasks_action_unarchive),
+                onClick = onRestore,
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
             IconButton(
                 onClick = onDelete,
                 modifier = Modifier.size(48.dp),
@@ -229,10 +396,13 @@ private fun EmptyTasks(onCreate: () -> Unit) {
 private fun TaskEditorDialog(
     task: Task?,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String) -> Unit,
+    onSave: (title: String, description: String, targetPomodoros: Int) -> Unit,
+    onArchive: (() -> Unit)? = null,
 ) {
     var title by rememberSaveable { mutableStateOf(task?.title.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(task?.description.orEmpty()) }
+    var targetPomodoros by rememberSaveable { mutableIntStateOf(task?.targetPomodoros ?: 0) }
+    val colors = MiuixTheme.colorScheme
 
     OverlayDialog(
         show = true,
@@ -264,6 +434,68 @@ private fun TaskEditorDialog(
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            // 预计番茄数步进器（0 = 不设目标，范围 0..99）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainerHigh)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.tasks_field_target_pomodoros),
+                        style = MiuixTheme.textStyles.main,
+                        color = colors.onSurfaceContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (targetPomodoros == 0) {
+                            stringResource(R.string.tasks_target_none)
+                        } else {
+                            stringResource(R.string.tasks_target_value, targetPomodoros)
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
+                TextButton(
+                    text = "−",
+                    onClick = { if (targetPomodoros > 0) targetPomodoros-- },
+                    enabled = targetPomodoros > 0,
+                    modifier = Modifier
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp),
+                )
+                TextButton(
+                    text = "+",
+                    onClick = {
+                        if (targetPomodoros < TaskRepository.MAX_TARGET_POMODOROS) {
+                            targetPomodoros++
+                        }
+                    },
+                    enabled = targetPomodoros < TaskRepository.MAX_TARGET_POMODOROS,
+                    modifier = Modifier
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp),
+                )
+            }
+
+            if (onArchive != null) {
+                TextButton(
+                    text = stringResource(R.string.tasks_action_archive),
+                    onClick = onArchive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -274,7 +506,7 @@ private fun TaskEditorDialog(
                     modifier = Modifier.weight(1f),
                 )
                 Button(
-                    onClick = { onSave(title, description) },
+                    onClick = { onSave(title, description, targetPomodoros) },
                     enabled = title.isNotBlank(),
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f),
@@ -283,9 +515,9 @@ private fun TaskEditorDialog(
                         text = stringResource(R.string.action_save),
                         style = MiuixTheme.textStyles.button,
                         color = if (title.isNotBlank()) {
-                            MiuixTheme.colorScheme.onPrimary
+                            colors.onPrimary
                         } else {
-                            MiuixTheme.colorScheme.disabledOnPrimaryButton
+                            colors.disabledOnPrimaryButton
                         },
                     )
                 }

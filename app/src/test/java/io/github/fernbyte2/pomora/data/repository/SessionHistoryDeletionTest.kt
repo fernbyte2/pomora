@@ -2,8 +2,10 @@ package io.github.fernbyte2.pomora.data.repository
 
 import io.github.fernbyte2.pomora.data.db.HourBucket
 import io.github.fernbyte2.pomora.data.db.SessionDao
+import io.github.fernbyte2.pomora.data.db.SessionTimeSlice
 import io.github.fernbyte2.pomora.data.db.SessionTotals
 import io.github.fernbyte2.pomora.data.db.SessionWithTask
+import io.github.fernbyte2.pomora.data.db.TaskFocusAggregate
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
 import io.github.fernbyte2.pomora.data.model.SessionStatus
@@ -61,6 +63,23 @@ class SessionHistoryDeletionTest {
             from: Long,
             to: Long,
         ): List<HourBucket> = error("unused")
+
+        override suspend fun focusByTaskInRange(
+            status: SessionStatus,
+            phase: SessionPhase,
+            from: Long,
+            to: Long,
+        ): List<TaskFocusAggregate> = error("unused")
+
+        override suspend fun focusByTaskAll(
+            status: SessionStatus,
+            phase: SessionPhase,
+        ): List<TaskFocusAggregate> = error("unused")
+
+        override suspend fun getTimeSlicesAll(
+            status: SessionStatus,
+            phase: SessionPhase,
+        ): List<SessionTimeSlice> = error("unused")
 
         override suspend fun deleteAll() = existingIds.clear()
     }

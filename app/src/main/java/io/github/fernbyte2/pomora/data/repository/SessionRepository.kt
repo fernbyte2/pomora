@@ -4,8 +4,10 @@ import androidx.room.withTransaction
 import io.github.fernbyte2.pomora.data.db.AppDatabase
 import io.github.fernbyte2.pomora.data.db.HourBucket
 import io.github.fernbyte2.pomora.data.db.SessionDao
+import io.github.fernbyte2.pomora.data.db.SessionTimeSlice
 import io.github.fernbyte2.pomora.data.db.SessionWithTask
 import io.github.fernbyte2.pomora.data.db.TaskDao
+import io.github.fernbyte2.pomora.data.db.TaskFocusAggregate
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
 import io.github.fernbyte2.pomora.data.model.SessionStatus
@@ -167,7 +169,7 @@ class SessionRepository(private val sessionDao: SessionDao) {
         val endOfToday = DateTimeUtils.startOfNextDay(now, zone)
         val from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone)
 
-        val (sessions, totals) = coroutineScope {
+        val (sessions, totals, timeSlices, allTimeTaskStats) = coroutineScope {
             val sessionsDeferred = async {
                 sessionDao.getByStatusAndDateRange(
                     status = SessionStatus.COMPLETED,
@@ -181,7 +183,24 @@ class SessionRepository(private val sessionDao: SessionDao) {
                     phase = SessionPhase.WORK,
                 )
             }
-            sessionsDeferred.await() to totalsDeferred.await()
+            val slicesDeferred = async {
+                sessionDao.getTimeSlicesAll(
+                    status = SessionStatus.COMPLETED,
+                    phase = SessionPhase.WORK,
+                )
+            }
+            val taskStatsDeferred = async {
+                sessionDao.focusByTaskAll(
+                    status = SessionStatus.COMPLETED,
+                    phase = SessionPhase.WORK,
+                )
+            }
+            StatsOverviewRaw(
+                sessions = sessionsDeferred.await(),
+                totals = totalsDeferred.await(),
+                timeSlices = slicesDeferred.await(),
+                allTimeTaskStats = taskStatsDeferred.await(),
+            )
         }
 
         val bucketed = bucketDailyMinutes(
@@ -199,6 +218,9 @@ class SessionRepository(private val sessionDao: SessionDao) {
             totalFocusMinutes = totals.totalMinutes,
             totalCount = totals.totalCount,
             yearDailyMinutes = bucketed.dailyMinutes,
+            todayDate = todayDate,
+            allTimeDailyFocus = aggregateDailyFocusByDate(timeSlices, zone),
+            allTimeTaskStats = allTimeTaskStats,
         )
     }
 
@@ -259,6 +281,41 @@ class SessionRepository(private val sessionDao: SessionDao) {
             }
         }
         return result.toList()
+    }
+
+    /** 最近 [days] 天按任务聚合的专注统计（含未关联 / 已删除任务分组，仅计 COMPLETED + WORK）。 */
+    suspend fun getFocusByTaskInLastDays(
+        days: Int,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<TaskFocusAggregate> = withContext(Dispatchers.IO) {
+        sessionDao.focusByTaskInRange(
+            status = SessionStatus.COMPLETED,
+            phase = SessionPhase.WORK,
+            from = DateTimeUtils.startOfDaysAgo(now, days - 1, zone),
+            to = DateTimeUtils.startOfNextDay(now, zone),
+        )
+    }
+
+    /** 全部历史按任务聚合的专注统计（供「永久记录 / 全部」展示）。 */
+    suspend fun getFocusByTaskAll(): List<TaskFocusAggregate> = withContext(Dispatchers.IO) {
+        sessionDao.focusByTaskAll(
+            status = SessionStatus.COMPLETED,
+            phase = SessionPhase.WORK,
+        )
+    }
+
+    /** 全部历史已完成专注按自然日汇总的分钟数（供连续目标 Streak 计算）。 */
+    suspend fun getAllTimeDailyFocusByDate(
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Map<LocalDate, Int> = withContext(Dispatchers.IO) {
+        aggregateDailyFocusByDate(
+            slices = sessionDao.getTimeSlicesAll(
+                status = SessionStatus.COMPLETED,
+                phase = SessionPhase.WORK,
+            ),
+            zone = zone,
+        )
     }
 
     /**
@@ -351,6 +408,19 @@ class SessionRepository(private val sessionDao: SessionDao) {
                 session.phase == SessionPhase.WORK &&
                 session.taskId != null
 
+        internal fun aggregateDailyFocusByDate(
+            slices: List<SessionTimeSlice>,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): Map<LocalDate, Int> {
+            if (slices.isEmpty()) return emptyMap()
+            val byDate = HashMap<LocalDate, Int>()
+            for (slice in slices) {
+                val date = DateTimeUtils.localDate(slice.startTime, zone)
+                byDate[date] = (byDate[date] ?: 0) + slice.durationMinutes
+            }
+            return byDate
+        }
+
         internal fun bucketDailyMinutes(
             sessions: List<PomoraSession>,
             days: Int,
@@ -386,7 +456,14 @@ internal data class DailyBucketResult(
     val todayWorkCount: Int,
 )
 
-/** 统计首页一次性加载快照，包含今日、365 天日桶（可切片出近 7 天与近 30 天）与永久累计。 */
+private data class StatsOverviewRaw(
+    val sessions: List<PomoraSession>,
+    val totals: io.github.fernbyte2.pomora.data.db.SessionTotals,
+    val timeSlices: List<SessionTimeSlice>,
+    val allTimeTaskStats: List<TaskFocusAggregate>,
+)
+
+/** 统计首页一次性加载快照，包含今日、365 天日桶、全历史日专注（Streak）与全历史任务分布。 */
 data class StatsOverview(
     val dayStartMillis: Long,
     val todayFocusMinutes: Int,
@@ -395,6 +472,9 @@ data class StatsOverview(
     val totalFocusMinutes: Int,
     val totalCount: Int,
     val yearDailyMinutes: List<DailyMinutes>,
+    val todayDate: LocalDate = DateTimeUtils.localDate(dayStartMillis),
+    val allTimeDailyFocus: Map<LocalDate, Int> = emptyMap(),
+    val allTimeTaskStats: List<TaskFocusAggregate> = emptyList(),
 )
 
 /** 供统计页直接使用的时段聚合。 */

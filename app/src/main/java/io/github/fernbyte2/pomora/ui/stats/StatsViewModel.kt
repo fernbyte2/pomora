@@ -46,13 +46,10 @@ class StatsViewModel(application: Application) : AndroidViewModel(application) {
     private var inFlightDayStart: Long = -1L
 
     init {
-        // 目标改了就重算完成度，不必等下次滑回统计页。
+        // 目标改了就重算完成度与连续打卡，不必等下次滑回统计页。
         viewModelScope.launch {
             app.dailyGoalMinutes.collect { goal ->
-                _state.update { current ->
-                    if (current.dailyGoalMinutes == goal) current
-                    else current.copy(dailyGoalMinutes = goal)
-                }
+                _state.update { current -> current.withDailyGoal(goal) }
             }
         }
         if (initialPreload == null) {
@@ -111,12 +108,8 @@ class StatsViewModel(application: Application) : AndroidViewModel(application) {
             loadedRevision = revBeforeQuery
             loadedDayStart = overview.dayStartMillis
             _state.update { current ->
-                // 若查库期间目标有更新，保留最新 dailyGoalMinutes。
-                val resolved = if (nextState.dailyGoalMinutes == current.dailyGoalMinutes) {
-                    nextState
-                } else {
-                    nextState.copy(dailyGoalMinutes = current.dailyGoalMinutes)
-                }
+                // 若查库期间目标有更新，保留最新 dailyGoalMinutes 并同步重算连续打卡。
+                val resolved = nextState.withDailyGoal(current.dailyGoalMinutes)
                 if (current == resolved) current else resolved
             }
         }
@@ -132,11 +125,7 @@ class StatsViewModel(application: Application) : AndroidViewModel(application) {
         loadedRevision = revision
         loadedDayStart = overview.dayStartMillis
         _state.update { current ->
-            val resolved = if (nextState.dailyGoalMinutes == current.dailyGoalMinutes) {
-                nextState
-            } else {
-                nextState.copy(dailyGoalMinutes = current.dailyGoalMinutes)
-            }
+            val resolved = nextState.withDailyGoal(current.dailyGoalMinutes)
             if (current == resolved) current else resolved
         }
     }

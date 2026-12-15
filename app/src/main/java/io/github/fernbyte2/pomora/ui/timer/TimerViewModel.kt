@@ -31,9 +31,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     /** 「计时期间保持屏幕常亮」开关。 */
     val keepScreenOn: StateFlow<Boolean> = app.keepScreenOn
 
-    /** 全部任务列表，供计时页任务选择弹窗使用（在 IO 线程惰性订阅 Room，不拖慢首帧）。 */
+    /** 未归档任务列表，供计时页任务选择弹窗使用（在 IO 线程惰性订阅 Room，不拖慢首帧）。 */
     val tasks: StateFlow<List<Task>> = flow {
-        emitAll(taskRepository.observeAll())
+        emitAll(taskRepository.observeActive())
     }
         .flowOn(Dispatchers.IO)
         .stateIn(
