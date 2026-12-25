@@ -14,6 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 的 `validateMigration` 会判定 schema 不匹配而直接崩溃。
  *
  * 3 → 4：任务表补两列 `target_pomodoros`（默认 0）与 `is_archived`（默认 0）。
+ *
+ * 4 → 5：新增 `timer_plans` 表用于多套计时方案预设，老用户首次启动时按既有 DataStore
+ * 时长配置自动生成默认方案，保持原有行为完全一致。
  */
 object Migrations {
 
@@ -47,6 +50,21 @@ object Migrations {
             )
             db.execSQL(
                 "ALTER TABLE tasks ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0"
+            )
+        }
+    }
+
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `timer_plans` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`work_minutes` INTEGER NOT NULL, " +
+                    "`short_break_minutes` INTEGER NOT NULL, " +
+                    "`long_break_minutes` INTEGER NOT NULL, " +
+                    "`long_break_interval` INTEGER NOT NULL, " +
+                    "`created_at` INTEGER NOT NULL)"
             )
         }
     }

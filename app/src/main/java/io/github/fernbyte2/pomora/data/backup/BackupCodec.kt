@@ -11,7 +11,7 @@ import java.io.InputStream
 internal object BackupCodec {
 
     /** 当前导出格式版本；支持读取 [MIN_SUPPORTED_SCHEMA_VERSION]..[SCHEMA_VERSION]。 */
-    const val SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION = 3
 
     const val MIN_SUPPORTED_SCHEMA_VERSION = 1
 
@@ -29,11 +29,11 @@ internal object BackupCodec {
         json.encodeToString(BackupPayload.serializer(), payload)
 
     /**
-     * 反序列化、结构校验并对 v2 设置字段做合法区间钳位。
+     * 反序列化、结构校验并对 v2/v3 设置与计时方案字段做合法区间钳位。
      *
-     * - `schemaVersion == 1`：无视/剥离 `settings`，保持「旧版不含设置」语义；
-     * - `schemaVersion == 2`：若存在 `settings`，逐项走 [AppSettings.sanitizeBackupSnapshot] 兜底，
-     *   防止手改 JSON 写入越界数值或未知枚举值。
+     * - `schemaVersion == 1`：剥离 `settings` 与 `timerPlans`；
+     * - `schemaVersion == 2`：保留并钳位 `settings`，剥离 `timerPlans`；
+     * - `schemaVersion == 3`：校验并钳位 `timerPlans` 与 `settings.activePlanId`。
      */
     fun decodeAndValidate(text: String): Result<BackupPayload> {
         val raw = try {
@@ -47,13 +47,30 @@ internal object BackupCodec {
             return Result.failure(BackupValidationException(error))
         }
 
+        val sanitizedPlans = if (raw.schemaVersion >= 3) {
+            raw.timerPlans?.map { plan ->
+                plan.sanitized(fallbackName = "Plan ${plan.id}")
+            }
+        } else {
+            null
+        }
+        val sanitizedSettings = if (raw.schemaVersion >= 2) {
+            raw.settings?.let(AppSettings::sanitizeBackupSnapshot)?.let { s ->
+                if (raw.schemaVersion >= 3 && sanitizedPlans != null) {
+                    val resolvedActive = s.activePlanId ?: sanitizedPlans.first().id
+                    s.copy(activePlanId = resolvedActive)
+                } else {
+                    s.copy(activePlanId = null)
+                }
+            }
+        } else {
+            null
+        }
+
         val normalized = raw.copy(
             appVersion = raw.appVersion?.trim()?.takeIf(String::isNotEmpty),
-            settings = if (raw.schemaVersion >= 2) {
-                raw.settings?.let(AppSettings::sanitizeBackupSnapshot)
-            } else {
-                null
-            },
+            settings = sanitizedSettings,
+            timerPlans = sanitizedPlans,
         )
         return Result.success(normalized)
     }
@@ -82,6 +99,19 @@ internal object BackupCodec {
         if (completionKeys.toSet().size != completionKeys.size) {
             return BackupValidationError.DUPLICATE_COMPLETION_KEY
         }
+
+        if (payload.schemaVersion >= 3) {
+            val plans = payload.timerPlans
+            if (plans.isNullOrEmpty()) return BackupValidationError.EMPTY_TIMER_PLANS
+            val planIds = plans.map { it.id }
+            if (planIds.any { it <= 0 }) return BackupValidationError.INVALID_TIMER_PLAN_ID
+            val planIdSet = planIds.toSet()
+            if (planIdSet.size != planIds.size) return BackupValidationError.DUPLICATE_TIMER_PLAN_ID
+            val activePlanId = payload.settings?.activePlanId
+            if (activePlanId != null && activePlanId !in planIdSet) {
+                return BackupValidationError.INVALID_ACTIVE_PLAN_REF
+            }
+        }
         return null
     }
 
@@ -92,6 +122,7 @@ internal object BackupCodec {
         taskCount = payload.tasks.size,
         sessionCount = payload.sessions.size,
         includesSettings = payload.schemaVersion >= 2 && payload.settings != null,
+        timerPlanCount = if (payload.schemaVersion >= 3) payload.timerPlans?.size ?: 0 else 0,
     )
 
     /** 限制单文件体积的流式读取；超出 [maxBytes] 时中止并抛 [BackupValidationException]。 */

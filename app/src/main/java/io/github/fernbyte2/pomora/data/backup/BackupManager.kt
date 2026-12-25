@@ -11,6 +11,7 @@ import io.github.fernbyte2.pomora.BuildConfig
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.data.db.AppDatabase
+import io.github.fernbyte2.pomora.data.repository.TimerPlanRepository
 import io.github.fernbyte2.pomora.logger.Logger
 import io.github.fernbyte2.pomora.service.DndController
 import io.github.fernbyte2.pomora.settings.AppSettings
@@ -156,12 +157,22 @@ object BackupManager {
 
     private suspend fun writeBackup(context: Context, res: Resources, uri: Uri): Summary {
         val database = AppDatabase.get(context)
+        val settings = (context.applicationContext as? PomoraApplication)?.settings
+            ?: AppSettings(context)
+        val rawSnapshot = settings.snapshot.first()
+        val planRepo = TimerPlanRepository(database.timerPlanDao())
+        val plans = planRepo.ensureDefaultPlan(
+            defaultName = res.getString(R.string.timer_plan_default_name),
+            initialConfig = rawSnapshot.timerConfig,
+        )
         val (tasks, sessions) = database.withTransaction {
             database.taskDao().getAll() to database.sessionDao().getAll()
         }
-        val settings = (context.applicationContext as? PomoraApplication)?.settings
-            ?: AppSettings(context)
-        val settingsSnapshot = AppSettings.exportBackupSnapshot(settings.snapshot.first())
+        val exportedSettings = AppSettings.exportBackupSnapshot(rawSnapshot).let { s ->
+            val resolvedActiveId = s.activePlanId?.takeIf { id -> plans.any { it.id == id } }
+                ?: plans.first().id
+            s.copy(activePlanId = resolvedActiveId)
+        }
 
         val createdAt = System.currentTimeMillis()
         val payload = BackupPayload(
@@ -170,7 +181,8 @@ object BackupManager {
             createdAt = createdAt,
             tasks = tasks,
             sessions = sessions,
-            settings = settingsSnapshot,
+            settings = exportedSettings,
+            timerPlans = plans,
         )
         val text = BackupCodec.encodePayload(payload)
 
@@ -180,7 +192,7 @@ object BackupManager {
 
         Logger.i(
             TAG,
-            "导出完成 schema=$SCHEMA_VERSION tasks=${tasks.size} sessions=${sessions.size} settings=true",
+            "导出完成 schema=$SCHEMA_VERSION tasks=${tasks.size} sessions=${sessions.size} plans=${plans.size} settings=true",
         )
         return Summary(tasks.size, sessions.size, createdAt)
     }
@@ -213,11 +225,14 @@ object BackupManager {
         val payload = readAndDecodePayload(context, res, uri)
 
         applyDatabasePayload(context, payload)
+        val app = context.applicationContext as? PomoraApplication
         // 恢复覆盖了全部任务，同步清理或刷新当前计时控制器关联的任务，避免悬空 ID。
-        (context.applicationContext as? PomoraApplication)?.syncTimerTaskAfterRestore(payload.tasks)
+        app?.syncTimerTaskAfterRestore(payload.tasks)
 
         val rawSettings = payload.settings
         if (payload.schemaVersion < 2 || rawSettings == null) {
+            // v1 旧备份不含 timerPlans 与 settings：按当前设置重建默认方案保持自洽。
+            app?.syncTimerPlansAfterRestore(null)
             Logger.i(
                 TAG,
                 "恢复完成 schema=${payload.schemaVersion} tasks=${payload.tasks.size} sessions=${payload.sessions.size} settings=false",
@@ -253,6 +268,12 @@ object BackupManager {
                 true
             },
         )
+        // v2 重建默认方案（沿用刚恢复的时长设置），v3 绑定恢复后的 activePlanId。
+        runCatching {
+            app?.syncTimerPlansAfterRestore(
+                if (payload.schemaVersion >= 3) effectiveSettings.activePlanId else null
+            )
+        }.onFailure { Logger.w(TAG, "恢复后同步计时方案失败：${it.message}") }
 
         Logger.i(
             TAG,
@@ -285,11 +306,13 @@ object BackupManager {
         val database = AppDatabase.get(context)
         val taskDao = database.taskDao()
         val sessionDao = database.sessionDao()
+        val timerPlanDao = database.timerPlanDao()
 
         database.withTransaction {
             // 先删会话再删任务：sessions.task_id 指向 tasks.id，反过来删会被外键挡住。
             sessionDao.deleteAll()
             taskDao.getAll().forEach { taskDao.delete(it) }
+            timerPlanDao.deleteAll()
 
             payload.tasks.forEach { taskDao.insert(it) }
             // 将空白 completionKey 归一化为 null，与 validatePayload 的判定口径一致，
@@ -298,6 +321,9 @@ object BackupManager {
                 sessionDao.insert(
                     session.copy(completionKey = session.completionKey?.takeIf(String::isNotBlank))
                 )
+            }
+            if (payload.schemaVersion >= 3) {
+                payload.timerPlans?.forEach { plan -> timerPlanDao.insert(plan) }
             }
         }
     }
@@ -355,6 +381,14 @@ object BackupManager {
         BackupValidationError.MISSING_TASK_REF -> res.getString(R.string.backup_error_missing_task_ref)
         BackupValidationError.DUPLICATE_COMPLETION_KEY ->
             res.getString(R.string.backup_error_duplicate_completion_key)
+        BackupValidationError.EMPTY_TIMER_PLANS ->
+            res.getString(R.string.backup_error_empty_timer_plans)
+        BackupValidationError.INVALID_TIMER_PLAN_ID ->
+            res.getString(R.string.backup_error_invalid_timer_plan_id)
+        BackupValidationError.DUPLICATE_TIMER_PLAN_ID ->
+            res.getString(R.string.backup_error_duplicate_timer_plan_id)
+        BackupValidationError.INVALID_ACTIVE_PLAN_REF ->
+            res.getString(R.string.backup_error_invalid_active_plan_ref)
     }
 
     private fun Throwable.readableMessage(): String =

@@ -18,8 +18,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fernbyte2.pomora.DetailDestination
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.R
+import io.github.fernbyte2.pomora.openDetail
 import io.github.fernbyte2.pomora.service.AndroidPhaseAlarmScheduler
 import io.github.fernbyte2.pomora.service.DndController
 import io.github.fernbyte2.pomora.ui.util.PageScaffold
@@ -38,6 +40,7 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as PomoraApplication
     val timerConfig by app.timerConfig.collectAsStateWithLifecycle()
+    val activeTimerPlan by app.activeTimerPlan.collectAsStateWithLifecycle()
     val autoStartNext by app.autoStartNext.collectAsStateWithLifecycle()
     val keepScreenOn by app.keepScreenOn.collectAsStateWithLifecycle()
     val simplifiedProgress by app.simplifiedProgress.collectAsStateWithLifecycle()
@@ -60,6 +63,25 @@ fun TimerSettingsScreen(onBack: () -> Unit) {
     }
 
     PageScaffold(title = stringResource(R.string.timer_settings_title), onBack = onBack) {
+        item(key = "plans") {
+            SmallTitle(stringResource(R.string.timer_settings_section_plans))
+            Card(modifier = Modifier.nextCard().fillMaxWidth()) {
+                val planName = activeTimerPlan?.name ?: stringResource(R.string.timer_plan_default_name)
+                val summary = stringResource(
+                    R.string.timer_settings_plans_summary,
+                    planName,
+                    (timerConfig.workMillis / 60_000L).toInt(),
+                    (timerConfig.shortBreakMillis / 60_000L).toInt(),
+                    (timerConfig.longBreakMillis / 60_000L).toInt(),
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.timer_plans_title),
+                    summary = summary,
+                    onClick = { context.openDetail(DetailDestination.TimerPlans) },
+                )
+            }
+        }
+
         item(key = "focus") {
             SmallTitle(stringResource(R.string.timer_settings_section_focus))
             Card(modifier = Modifier.nextCard().fillMaxWidth()) {

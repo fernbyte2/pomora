@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "appVersion": "1.4.0",
+  "createdAt": 1765500000000,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "DeepWorkV2",
+      "description": "schema v2 fixture",
+      "createdAt": 1765490000000,
+      "completedPomodoros": 4,
+      "isActive": true,
+      "targetPomodoros": 6,
+      "isArchived": false
+    }
+  ],
+  "sessions": [
+    {
+      "id": 10,
+      "taskId": 1,
+      "startTime": 1765491000000,
+      "durationMinutes": 30,
+      "status": "COMPLETED",
+      "completedAt": 1765492800000,
+      "phase": "WORK",
+      "completionKey": "v2-fixture-key-1"
+    }
+  ],
+  "settings": {
+    "themeMode": "Dark",
+    "workMinutes": 30,
+    "shortBreakMinutes": 6,
+    "longBreakMinutes": 18,
+    "longBreakInterval": 4,
+    "dailyGoalMinutes": 180,
+    "ringEnabled": true,
+    "vibrateEnabled": true,
+    "ringtoneUri": null,
+    "ringVolume": 75,
+    "languageTag": "zh-CN",
+    "autoStartNext": true,
+    "headphoneMode": false,
+    "dndEnabled": false,
+    "simplifiedProgress": false,
+    "vibrationOnMillis": 1000,
+    "vibrationOffMillis": 1000,
+    "vibrationAmplitude": -1,
+    "keepScreenOn": true,
+    "blurEffectsEnabled": true
+  }
+}

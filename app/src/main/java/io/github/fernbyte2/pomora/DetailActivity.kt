@@ -29,6 +29,7 @@ import io.github.fernbyte2.pomora.ui.settings.AlarmSettingsScreen
 import io.github.fernbyte2.pomora.ui.settings.BackupScreen
 import io.github.fernbyte2.pomora.ui.settings.LanguageScreen
 import io.github.fernbyte2.pomora.ui.settings.ThemeScreen
+import io.github.fernbyte2.pomora.ui.settings.TimerPlansScreen
 import io.github.fernbyte2.pomora.ui.settings.TimerSettingsScreen
 import io.github.fernbyte2.pomora.ui.stats.SessionHistoryScreen
 import io.github.fernbyte2.pomora.ui.stats.StatsDetailScreen
@@ -95,6 +96,7 @@ class DetailActivity : ComponentActivity() {
                                 when (destination) {
                                     DetailDestination.Theme -> ThemeScreen(onBack)
                                     DetailDestination.TimerSettings -> TimerSettingsScreen(onBack)
+                                    DetailDestination.TimerPlans -> TimerPlansScreen(onBack)
                                     DetailDestination.Alarm -> AlarmSettingsScreen(onBack)
                                     DetailDestination.Backup -> BackupScreen(onBack)
                                     DetailDestination.Language -> LanguageScreen(onBack)

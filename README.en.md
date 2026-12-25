@@ -32,11 +32,12 @@ Pomora is a **Pomodoro technique timer** that follows the visual language of Xia
 
 ## Features
 
-- **Timer**: focus 25 min / short break 5 min / long break 15 min, with adjustable durations and long-break interval. Tap the session card to switch or quick-create tasks, control Pause / Resume / Skip directly from the notification shade, and optionally keep the screen on while timing.
+- **Timer**: focus 25 min / short break 5 min / long break 15 min with customizable multi-plan presets (Standard, Deep Work, Light Focus, Sprint — switching mid-session takes effect smoothly on the next phase). Tap the session card to switch or quick-create tasks, control Pause / Resume / Skip from notifications, and optionally keep the screen on while timing.
+- **System shortcuts**: Quick Settings tile in the control center (one-tap start/pause with live phase & remaining time) and a lightweight native home-screen widget showing today's focus progress with battery-friendly `Chronometer` countdown.
 - **Alerts**: ringtone + vibration when a phase ends. The ringtone uses its own audio stream (following alarm volume) and switches to the media stream in headphone mode to avoid speaker blast. Optionally enter Do Not Disturb while focusing.
 - **Tasks**: create / edit / archive / restore / delete with optional target pomodoros (`2/4` progress). Archiving folds completed tasks away and unbinds active timers automatically; tap a card to make it the current task, tap again to clear.
 - **Stats**: today's focus and break time, current & longest streaks, daily goal progress bar, Last 7 Days / Last 30 Days / Last Year trends powered by DST-safe `java.time` calendar boundaries, and a custom Canvas focus heatmap. Tap a range card for detailed breakdowns including per-task focus distribution, or open Focus History to review and delete individual sessions (syncing task pomodoro counts).
-- **Backup**: export every task, session, and app setting (schema v2) to a single JSON file with a pre-import preview dialog, while remaining backwards compatible with legacy schema v1 backups; Android cloud auto-backup is disabled so local JSON backup stays the single source of truth for migration
+- **Backup**: export every task, session, timer plan, and app setting (schema v3) to a single JSON file with a pre-import preview dialog, while remaining backwards compatible with legacy schema v1 and v2 backups; Android cloud auto-backup is disabled so local JSON backup stays the single source of truth for migration
 - **Appearance**: follow system / light / dark, with a fixed tomato red `#E5484D` accent (no wallpaper-based color extraction), plus a frosted glass & dynamic background toggle on Android 13+ that follows system reduced-motion settings.
 - **Language**: English and Simplified Chinese, switchable inside the app without changing the system language.
 - **Other**: in-app log viewer and export, and in-app reading of full third-party license texts.

@@ -2,17 +2,19 @@ package io.github.fernbyte2.pomora.data.backup
 
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
 import io.github.fernbyte2.pomora.settings.AppLanguage
 import io.github.fernbyte2.pomora.settings.AppSettings
 import io.github.fernbyte2.pomora.theme.ThemeMode
 import kotlinx.serialization.Serializable
 
 /**
- * 备份 JSON 顶层结构（兼容 schema v1 与 v2）。
+ * 备份 JSON 顶层结构（兼容 schema v1、v2 与 v3）。
  *
- * - `schemaVersion == 1`：仅包含 `tasks` 与 `sessions`，[appVersion] 与 [settings] 为 `null`；
+ * - `schemaVersion == 1`：仅包含 `tasks` 与 `sessions`，[appVersion]、[settings] 与 [timerPlans] 为 `null`；
  * - `schemaVersion == 2`：新增 [appVersion] 与 [settings] 用户偏好快照；
- * - 未来新增顶层字段（如多套计时方案）依靠反序列化 `ignoreUnknownKeys = true` 保持扩展性。
+ * - `schemaVersion == 3`：新增 [timerPlans] 多套计时方案与 [BackupSettingsSnapshot.activePlanId]；
+ * - 未来新增顶层字段依靠反序列化 `ignoreUnknownKeys = true` 保持扩展性。
  */
 @Serializable
 internal data class BackupPayload(
@@ -23,6 +25,8 @@ internal data class BackupPayload(
     val sessions: List<PomoraSession>,
     /** schemaVersion >= 2 携带用户偏好快照；schemaVersion == 1 为 null。 */
     val settings: BackupSettingsSnapshot? = null,
+    /** schemaVersion >= 3 携带全部计时方案；schemaVersion <= 2 为 null。 */
+    val timerPlans: List<TimerPlan>? = null,
 )
 
 /**
@@ -54,6 +58,8 @@ internal data class BackupSettingsSnapshot(
     /** v1.3.0 新增可选字段，旧 v2 备份缺省自动回退默认值，不升 schemaVersion。 */
     val keepScreenOn: Boolean = false,
     val blurEffectsEnabled: Boolean = true,
+    /** v1.5.0（schema v3）新增：当前激活的计时方案 ID；旧备份为 null。 */
+    val activePlanId: Long? = null,
 )
 
 /**
@@ -68,6 +74,7 @@ data class BackupPreview(
     val taskCount: Int,
     val sessionCount: Int,
     val includesSettings: Boolean,
+    val timerPlanCount: Int = 0,
 )
 
 /**
@@ -108,6 +115,10 @@ internal enum class BackupValidationError {
      * 与其报一个莫名其妙的 SQLite 错误，不如在这里明确拦下并告诉用户文件有问题。
      */
     DUPLICATE_COMPLETION_KEY,
+    EMPTY_TIMER_PLANS,
+    INVALID_TIMER_PLAN_ID,
+    DUPLICATE_TIMER_PLAN_ID,
+    INVALID_ACTIVE_PLAN_REF,
 }
 
 internal class BackupException(message: String, cause: Throwable? = null) :

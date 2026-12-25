@@ -15,6 +15,7 @@ import io.github.fernbyte2.pomora.ui.stats.StatsRange
 enum class DetailDestination(val key: String) {
     Theme("theme"),
     TimerSettings("timerSettings"),
+    TimerPlans("timerPlans"),
     Alarm("alarm"),
     Backup("backup"),
     Language("language"),

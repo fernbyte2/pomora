@@ -238,6 +238,26 @@
 
     <!-- Timer Settings Screen -->
     <string name="timer_settings_title">Timer</string>
+    <string name="timer_settings_section_plans">Plans</string>
+    <string name="timer_settings_plans_summary">%1$s · Focus %2$d / Short %3$d / Long %4$d min</string>
+    <string name="timer_plans_title">Timer Plans</string>
+    <string name="timer_plans_section_saved">Saved Plans</string>
+    <string name="timer_plans_section_templates">Recommended Templates</string>
+    <string name="timer_plan_default_name">Standard</string>
+    <string name="timer_plan_template_deep_work">Deep Work</string>
+    <string name="timer_plan_template_light">Light Focus</string>
+    <string name="timer_plan_template_sprint">Sprint</string>
+    <string name="timer_plan_summary_format">Focus %1$d min · Short %2$d min · Long %3$d min · Every %4$d</string>
+    <string name="timer_plan_add_template">Add</string>
+    <string name="timer_plan_added_toast">Added plan \"%1$s\"</string>
+    <string name="timer_plan_picker_title">Switch Timer Plan</string>
+    <string name="timer_plan_manage_action">Manage Plans</string>
+    <string name="timer_plan_next_phase_notice">Plan will take effect in the next session</string>
+    <string name="timer_plan_dialog_new_title">New Timer Plan</string>
+    <string name="timer_plan_dialog_edit_title">Edit Timer Plan</string>
+    <string name="timer_plan_field_name">Plan name</string>
+    <string name="timer_plan_delete_title">Delete Timer Plan</string>
+    <string name="timer_plan_delete_summary">Delete \"%1$s\"? Focus history and statistics will not be affected.</string>
     <string name="timer_settings_section_focus">Focus</string>
     <string name="timer_settings_focus_duration">Focus Duration</string>
     <string name="timer_settings_section_break">Break</string>
@@ -316,6 +336,7 @@
     <string name="backup_preview_version_with_app">v%1$d (App %2$s)</string>
     <string name="backup_preview_tasks">Tasks</string>
     <string name="backup_preview_sessions">Sessions</string>
+    <string name="backup_preview_timer_plans">Timer plans</string>
     <string name="backup_preview_settings">App settings</string>
     <string name="backup_preview_settings_included">Included</string>
     <string name="backup_preview_settings_excluded">Not included (legacy backup)</string>
@@ -326,6 +347,10 @@
     <plurals name="backup_session_count">
         <item quantity="one">%1$d session</item>
         <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="backup_plan_count">
+        <item quantity="one">%1$d plan</item>
+        <item quantity="other">%1$d plans</item>
     </plurals>
     <string name="backup_export_success">Exported %1$s, %2$s, and app settings</string>
     <string name="backup_export_failed">Export failed</string>
@@ -350,6 +375,10 @@
     <string name="backup_error_duplicate_session_id">Invalid backup file (duplicate session ID)</string>
     <string name="backup_error_missing_task_ref">Invalid backup file (session references missing task)</string>
     <string name="backup_error_duplicate_completion_key">Invalid backup file (duplicate session idempotency key)</string>
+    <string name="backup_error_empty_timer_plans">Invalid backup file (missing timer plans)</string>
+    <string name="backup_error_invalid_timer_plan_id">Invalid backup file (invalid timer plan ID)</string>
+    <string name="backup_error_duplicate_timer_plan_id">Invalid backup file (duplicate timer plan ID)</string>
+    <string name="backup_error_invalid_active_plan_ref">Invalid backup file (active plan references missing plan)</string>
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">About</string>
@@ -404,4 +433,13 @@
     <string name="logs_search_placeholder">Search logs</string>
     <string name="logs_level_all">All</string>
     <string name="logs_empty">No logs yet</string>
+
+    <!-- Quick Settings Tile & Home Widget -->
+    <string name="tile_label">Pomora</string>
+    <string name="tile_subtitle_idle">Tap to start focus</string>
+    <string name="widget_label">Pomora Focus</string>
+    <string name="widget_description">Shows today\'s focus time, daily goal progress, and quick start/pause</string>
+    <string name="widget_action_start">Start</string>
+    <string name="widget_today_focus">Today %1$s</string>
+    <string name="widget_today_with_goal">Today %1$s / %2$s</string>
 </resources>

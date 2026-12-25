@@ -4,6 +4,7 @@ import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.SessionPhase
 import io.github.fernbyte2.pomora.data.model.SessionStatus
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
 import io.github.fernbyte2.pomora.settings.AppLanguage
 import io.github.fernbyte2.pomora.settings.AppSettings
 import io.github.fernbyte2.pomora.theme.ThemeMode
@@ -39,17 +40,39 @@ class BackupValidationTest {
         vibrationAmplitude = 180,
         keepScreenOn = true,
         blurEffectsEnabled = false,
+        activePlanId = 2L,
+    )
+
+    private fun samplePlans() = listOf(
+        TimerPlan(
+            id = 1L,
+            name = "标准番茄",
+            workMinutes = 25,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 15,
+            longBreakInterval = 4,
+            createdAt = 1_700_000_000_000L,
+        ),
+        TimerPlan(
+            id = 2L,
+            name = "深度工作",
+            workMinutes = 50,
+            shortBreakMinutes = 10,
+            longBreakMinutes = 25,
+            longBreakInterval = 3,
+            createdAt = 1_700_000_001_000L,
+        ),
     )
 
     private fun validPayload() = BackupPayload(
         schemaVersion = BackupCodec.SCHEMA_VERSION,
-        appVersion = "1.2.0",
+        appVersion = "1.5.0",
         createdAt = 1_700_000_000_000L,
         tasks = listOf(
             Task(
                 id = 1L,
                 title = "写文档",
-                description = "v1.4.0",
+                description = "v1.5.0",
                 completedPomodoros = 2,
                 targetPomodoros = 4,
                 isArchived = true,
@@ -76,10 +99,11 @@ class BackupValidationTest {
             ),
         ),
         settings = sampleSettings(),
+        timerPlans = samplePlans(),
     )
 
     @Test
-    fun encodeAndDecode_validSchema2Payload_roundTripsCleanly() {
+    fun encodeAndDecode_validSchema3Payload_roundTripsCleanly() {
         val original = validPayload()
         val encoded = BackupCodec.encodePayload(original)
         val decoded = BackupCodec.decodeAndValidate(encoded).getOrThrow()
@@ -87,11 +111,36 @@ class BackupValidationTest {
         assertEquals(original, decoded)
 
         val preview = BackupCodec.toPreview(decoded)
-        assertEquals(2, preview.schemaVersion)
-        assertEquals("1.2.0", preview.appVersion)
+        assertEquals(3, preview.schemaVersion)
+        assertEquals("1.5.0", preview.appVersion)
         assertEquals(1_700_000_000_000L, preview.createdAt)
         assertEquals(1, preview.taskCount)
         assertEquals(2, preview.sessionCount)
+        assertEquals(2, preview.timerPlanCount)
+        assertTrue(preview.includesSettings)
+    }
+
+    /** 固化真实 v2 备份样本（含 settings、不含 timerPlans），守住 schema v2 向下兼容。 */
+    @Test
+    fun decode_realV2Fixture_deserializesLosslesslyWithSettingsAndNullPlans() {
+        val fixtureStream = requireNotNull(
+            javaClass.classLoader?.getResourceAsStream("backup_v2_fixture.json")
+        ) { "Missing test resource backup_v2_fixture.json" }
+        val text = fixtureStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+        val payload = BackupCodec.decodeAndValidate(text).getOrThrow()
+        val preview = BackupCodec.toPreview(payload)
+
+        assertEquals(2, payload.schemaVersion)
+        assertEquals("1.4.0", payload.appVersion)
+        assertNotNull(payload.settings)
+        assertNull(payload.timerPlans)
+        assertNull(payload.settings?.activePlanId)
+        assertEquals(30, payload.settings?.workMinutes)
+        assertEquals(6, payload.tasks.first().targetPomodoros)
+
+        assertEquals(2, preview.schemaVersion)
+        assertEquals(0, preview.timerPlanCount)
         assertTrue(preview.includesSettings)
     }
 
@@ -234,20 +283,54 @@ class BackupValidationTest {
         )
         assertEquals(BackupValidationError.NEWER_VERSION, error)
 
-        val v3Json = """
+        val v4Json = """
             {
-              "schemaVersion": 3,
+              "schemaVersion": 4,
               "createdAt": 1700000000000,
               "tasks": [],
               "sessions": []
             }
         """.trimIndent()
-        val result = BackupCodec.decodeAndValidate(v3Json)
+        val result = BackupCodec.decodeAndValidate(v4Json)
         assertTrue(result.isFailure)
         assertEquals(
             BackupValidationError.NEWER_VERSION,
             (result.exceptionOrNull() as BackupValidationException).error,
         )
+    }
+
+    @Test
+    fun validate_schema3TimerPlanConstraints_rejectsEmptyInvalidDuplicateAndBadActiveRef() {
+        val emptyPlans = validPayload().copy(timerPlans = emptyList())
+        assertEquals(BackupValidationError.EMPTY_TIMER_PLANS, BackupCodec.validatePayload(emptyPlans))
+
+        val nullPlans = validPayload().copy(timerPlans = null)
+        assertEquals(BackupValidationError.EMPTY_TIMER_PLANS, BackupCodec.validatePayload(nullPlans))
+
+        val zeroIdPlan = validPayload().copy(
+            timerPlans = listOf(TimerPlan(id = 0L, name = "bad")),
+        )
+        assertEquals(BackupValidationError.INVALID_TIMER_PLAN_ID, BackupCodec.validatePayload(zeroIdPlan))
+
+        val dupPlans = validPayload().copy(
+            timerPlans = listOf(
+                TimerPlan(id = 1L, name = "A"),
+                TimerPlan(id = 1L, name = "B"),
+            ),
+        )
+        assertEquals(BackupValidationError.DUPLICATE_TIMER_PLAN_ID, BackupCodec.validatePayload(dupPlans))
+
+        val badActive = validPayload().copy(
+            settings = sampleSettings().copy(activePlanId = 999L),
+        )
+        assertEquals(BackupValidationError.INVALID_ACTIVE_PLAN_REF, BackupCodec.validatePayload(badActive))
+
+        // activePlanId 为 null 时合法，反序列化后自动回退第一套方案。
+        val fallbackEncoded = BackupCodec.encodePayload(
+            validPayload().copy(settings = sampleSettings().copy(activePlanId = null))
+        )
+        val decodedFallback = BackupCodec.decodeAndValidate(fallbackEncoded).getOrThrow()
+        assertEquals(1L, decodedFallback.settings?.activePlanId)
     }
 
     @Test

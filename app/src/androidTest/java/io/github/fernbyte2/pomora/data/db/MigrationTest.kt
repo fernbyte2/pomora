@@ -233,6 +233,73 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5_createsTimerPlansTable() {
+        helper.createDatabase(TEST_DB, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, created_at, completed_pomodoros, is_active, target_pomodoros, is_archived) " +
+                    "VALUES (1, '已有任务', 'v1.4.0', 1700000000000, 3, 1, 5, 0)"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            5,
+            true,
+            Migrations.MIGRATION_4_5,
+        )
+
+        migrated.execSQL(
+            "INSERT INTO timer_plans (id, name, work_minutes, short_break_minutes, long_break_minutes, long_break_interval, created_at) " +
+                "VALUES (1, '标准番茄', 25, 5, 15, 4, 1700000000000)"
+        )
+        migrated.query("SELECT name, work_minutes, long_break_interval FROM timer_plans WHERE id = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("标准番茄", cursor.getString(0))
+            assertEquals(25, cursor.getInt(1))
+            assertEquals(4, cursor.getInt(2))
+        }
+    }
+
+    @Test
+    fun migrate1To5_fullChain_keepsOldDataIntact() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, created_at, completed_pomodoros, is_active) " +
+                    "VALUES (1, '五代全链任务', 'v1.0.2', 1700000000000, 4, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO sessions (id, task_id, start_time, duration_minutes, status, completed_at) " +
+                    "VALUES (10, 1, 1700000000000, 25, 'COMPLETED', 1700001500000)"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            5,
+            true,
+            Migrations.MIGRATION_1_2,
+            Migrations.MIGRATION_2_3,
+            Migrations.MIGRATION_3_4,
+            Migrations.MIGRATION_4_5,
+        )
+
+        migrated.query(
+            "SELECT title, completed_pomodoros, target_pomodoros, is_archived FROM tasks WHERE id = 1"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("五代全链任务", cursor.getString(0))
+            assertEquals(4, cursor.getInt(1))
+            assertEquals(0, cursor.getInt(2))
+            assertEquals(0, cursor.getInt(3))
+        }
+
+        migrated.query("SELECT COUNT(*) FROM timer_plans").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+    }
+
     private companion object {
         const val TEST_DB = "pomora-migration-test.db"
     }

@@ -145,9 +145,10 @@ class BackupManagerTest {
 
         // 4. 先预检，再导入
         val preview = BackupManager.inspect(context, uri).getOrThrow()
-        assertEquals(2, preview.schemaVersion)
+        assertEquals(BackupCodec.SCHEMA_VERSION, preview.schemaVersion)
         assertEquals(1, preview.taskCount)
         assertEquals(1, preview.sessionCount)
+        assertTrue(preview.timerPlanCount >= 1)
         assertTrue(preview.includesSettings)
 
         val restoreSummary = BackupManager.import(context, uri).getOrThrow()

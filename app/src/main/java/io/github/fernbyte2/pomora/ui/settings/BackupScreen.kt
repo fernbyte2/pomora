@@ -401,6 +401,16 @@ private fun ImportPreviewDialog(
                     label = stringResource(R.string.backup_preview_sessions),
                     value = sessionsText,
                 )
+                if (preview.timerPlanCount > 0) {
+                    PreviewRow(
+                        label = stringResource(R.string.backup_preview_timer_plans),
+                        value = resources.getQuantityString(
+                            R.plurals.backup_plan_count,
+                            preview.timerPlanCount,
+                            preview.timerPlanCount,
+                        ),
+                    )
+                }
                 PreviewRow(
                     label = stringResource(R.string.backup_preview_settings),
                     value = settingsText,

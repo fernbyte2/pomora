@@ -24,6 +24,12 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
     var config: TimerConfig = initialConfig
         private set
 
+    /** 运行中或暂停时切换方案暂存的新配置，进入下一阶段或重置时自动生效，不打断当前倒计时。 */
+    private var pendingConfig: TimerConfig? = null
+
+    val hasPendingConfig: Boolean
+        get() = pendingConfig != null
+
     var phase: TimerPhase = TimerPhase.WORK
         private set
 
@@ -61,11 +67,18 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
             (elapsedMillis.toFloat() / totalMillis.toFloat()).coerceIn(0f, 1f)
         }
 
-    /** 只允许在空闲态应用新配置，避免运行中时长突然变化。 */
+    /**
+     * 应用新计时配置：
+     * - 空闲态立即生效并刷新剩余时长；
+     * - 运行中 / 暂停 / 刚结束态仅暂存至 [pendingConfig]，进入下一阶段或重置后生效，绝不突跳当前倒计时。
+     */
     fun applyConfig(newConfig: TimerConfig) {
         if (status == TimerStatus.IDLE) {
             config = newConfig
+            pendingConfig = null
             remainingMillis = config.durationOf(phase)
+        } else {
+            pendingConfig = newConfig
         }
     }
 
@@ -83,9 +96,13 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
 
     fun resume(now: Long) = start(now)
 
-    /** 重置当前阶段（回到该阶段的完整时长，状态回到 IDLE）。 */
+    /** 重置当前阶段（回到该阶段的完整时长，状态回到 IDLE；若有待生效方案则同步应用）。 */
     fun reset() {
         status = TimerStatus.IDLE
+        pendingConfig?.let {
+            config = it
+            pendingConfig = null
+        }
         remainingMillis = totalMillis
     }
 
@@ -94,6 +111,10 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
         phase = TimerPhase.WORK
         completedWorkSessions = 0
         status = TimerStatus.IDLE
+        pendingConfig?.let {
+            config = it
+            pendingConfig = null
+        }
         remainingMillis = config.workMillis
     }
 
@@ -173,7 +194,12 @@ class TimerStateMachine(initialConfig: TimerConfig = TimerConfig()) {
      * 用户看到的就是「计时自己往下走」，闹钟形同虚设。
      */
     fun advance(now: Long, autoStart: Boolean = false) {
-        phase = nextPhase()
+        val next = nextPhase()
+        pendingConfig?.let {
+            config = it
+            pendingConfig = null
+        }
+        phase = next
         remainingMillis = totalMillis
         if (autoStart) {
             deadline = now + remainingMillis

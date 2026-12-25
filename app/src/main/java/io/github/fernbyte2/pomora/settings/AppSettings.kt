@@ -47,6 +47,9 @@ class AppSettings(private val context: Context) {
     private val keepScreenOnKey = booleanPreferencesKey("keep_screen_on")
     private val blurEffectsEnabledKey = booleanPreferencesKey("blur_effects_enabled")
 
+    // —— v1.5.0 新增 ——
+    private val activePlanIdKey = longPreferencesKey("active_plan_id")
+
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
         parseThemeMode(prefs[themeModeKey])
     }
@@ -91,6 +94,7 @@ class AppSettings(private val context: Context) {
             vibrationAmplitude = parseVibrationAmplitude(prefs[vibrationAmplitudeKey]),
             keepScreenOn = prefs[keepScreenOnKey] ?: false,
             blurEffectsEnabled = prefs[blurEffectsEnabledKey] ?: true,
+            activePlanId = prefs[activePlanIdKey]?.takeIf { it > 0L },
         )
     }
 
@@ -243,6 +247,21 @@ class AppSettings(private val context: Context) {
         context.settingsDataStore.edit { it[blurEffectsEnabledKey] = enabled }
     }
 
+    /** 当前激活的计时方案 ID；null 表示尚未绑定（首次升级自动绑定默认方案）。 */
+    val activePlanId: Flow<Long?> = context.settingsDataStore.data.map { prefs ->
+        prefs[activePlanIdKey]?.takeIf { it > 0L }
+    }
+
+    suspend fun setActivePlanId(planId: Long?) {
+        context.settingsDataStore.edit {
+            if (planId == null || planId <= 0L) {
+                it.remove(activePlanIdKey)
+            } else {
+                it[activePlanIdKey] = planId
+            }
+        }
+    }
+
     // —— 阶段 14：响铃与振动的进阶项 ——
 
     /**
@@ -380,6 +399,11 @@ class AppSettings(private val context: Context) {
             prefs[vibrationAmplitudeKey] = sanitized.vibrationAmplitude
             prefs[keepScreenOnKey] = sanitized.keepScreenOn
             prefs[blurEffectsEnabledKey] = sanitized.blurEffectsEnabled
+            if (sanitized.activePlanId == null) {
+                prefs.remove(activePlanIdKey)
+            } else {
+                prefs[activePlanIdKey] = sanitized.activePlanId
+            }
         }
         return sanitized
     }
@@ -489,6 +513,7 @@ class AppSettings(private val context: Context) {
                 vibrationAmplitude = clampVibrationAmplitude(snapshot.vibrationAmplitude),
                 keepScreenOn = snapshot.keepScreenOn,
                 blurEffectsEnabled = snapshot.blurEffectsEnabled,
+                activePlanId = snapshot.activePlanId?.takeIf { it > 0L },
             )
 
         /**
@@ -518,6 +543,7 @@ class AppSettings(private val context: Context) {
                 vibrationAmplitude = clampVibrationAmplitude(raw.vibrationAmplitude),
                 keepScreenOn = raw.keepScreenOn,
                 blurEffectsEnabled = raw.blurEffectsEnabled,
+                activePlanId = raw.activePlanId?.takeIf { it > 0L },
             )
     }
 }
@@ -559,4 +585,5 @@ data class AppSettingsSnapshot(
     val vibrationAmplitude: Int,
     val keepScreenOn: Boolean = false,
     val blurEffectsEnabled: Boolean = true,
+    val activePlanId: Long? = null,
 )

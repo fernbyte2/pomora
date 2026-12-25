@@ -7,10 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import io.github.fernbyte2.pomora.data.model.PomoraSession
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
 
 @Database(
-    entities = [Task::class, PomoraSession::class],
-    version = 4,
+    entities = [Task::class, PomoraSession::class, TimerPlan::class],
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -19,6 +20,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
 
     abstract fun sessionDao(): SessionDao
+
+    abstract fun timerPlanDao(): TimerPlanDao
 
     companion object {
         private const val DB_NAME = "pomora.db"
@@ -37,6 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
                         Migrations.MIGRATION_1_2,
                         Migrations.MIGRATION_2_3,
                         Migrations.MIGRATION_3_4,
+                        Migrations.MIGRATION_4_5,
                     )
                     .build()
                     .also { instance = it }

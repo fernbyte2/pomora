@@ -232,6 +232,26 @@
 
     <!-- Timer Settings Screen -->
     <string name="timer_settings_title">计时</string>
+    <string name="timer_settings_section_plans">方案</string>
+    <string name="timer_settings_plans_summary">%1$s · 专注 %2$d / 短休 %3$d / 长休 %4$d 分钟</string>
+    <string name="timer_plans_title">计时方案</string>
+    <string name="timer_plans_section_saved">已保存的方案</string>
+    <string name="timer_plans_section_templates">推荐模板</string>
+    <string name="timer_plan_default_name">标准番茄</string>
+    <string name="timer_plan_template_deep_work">深度工作</string>
+    <string name="timer_plan_template_light">轻度专注</string>
+    <string name="timer_plan_template_sprint">冲刺模式</string>
+    <string name="timer_plan_summary_format">专注 %1$d 分钟 · 短休 %2$d 分钟 · 长休 %3$d 分钟 · 每 %4$d 个长休</string>
+    <string name="timer_plan_add_template">添加</string>
+    <string name="timer_plan_added_toast">已添加方案「%1$s」</string>
+    <string name="timer_plan_picker_title">切换计时方案</string>
+    <string name="timer_plan_manage_action">管理方案</string>
+    <string name="timer_plan_next_phase_notice">方案将在下一阶段生效</string>
+    <string name="timer_plan_dialog_new_title">新建计时方案</string>
+    <string name="timer_plan_dialog_edit_title">编辑计时方案</string>
+    <string name="timer_plan_field_name">方案名称</string>
+    <string name="timer_plan_delete_title">删除计时方案</string>
+    <string name="timer_plan_delete_summary">确定删除「%1$s」吗？历史专注记录与统计数据不受影响。</string>
     <string name="timer_settings_section_focus">专注</string>
     <string name="timer_settings_focus_duration">专注时长</string>
     <string name="timer_settings_section_break">休息</string>
@@ -310,6 +330,7 @@
     <string name="backup_preview_version_with_app">v%1$d（应用 %2$s）</string>
     <string name="backup_preview_tasks">包含任务</string>
     <string name="backup_preview_sessions">包含记录</string>
+    <string name="backup_preview_timer_plans">计时方案</string>
     <string name="backup_preview_settings">应用设置</string>
     <string name="backup_preview_settings_included">包含</string>
     <string name="backup_preview_settings_excluded">不含（旧版备份）</string>
@@ -318,6 +339,9 @@
     </plurals>
     <plurals name="backup_session_count">
         <item quantity="other">%1$d 条记录</item>
+    </plurals>
+    <plurals name="backup_plan_count">
+        <item quantity="other">%1$d 套方案</item>
     </plurals>
     <string name="backup_export_success">已导出 %1$s、%2$s与应用设置</string>
     <string name="backup_export_failed">导出失败</string>
@@ -342,6 +366,10 @@
     <string name="backup_error_duplicate_session_id">备份文件格式不正确（记录 ID 重复）</string>
     <string name="backup_error_missing_task_ref">备份文件格式不正确（记录引用了不存在的任务）</string>
     <string name="backup_error_duplicate_completion_key">备份文件格式不正确（记录的幂等键重复）</string>
+    <string name="backup_error_empty_timer_plans">备份文件格式不正确（缺少计时方案）</string>
+    <string name="backup_error_invalid_timer_plan_id">备份文件格式不正确（计时方案 ID 无效）</string>
+    <string name="backup_error_duplicate_timer_plan_id">备份文件格式不正确（计时方案 ID 重复）</string>
+    <string name="backup_error_invalid_active_plan_ref">备份文件格式不正确（当前方案引用了不存在的方案）</string>
 
     <!-- About, Credits, Licenses -->
     <string name="about_title">关于</string>
@@ -396,4 +424,13 @@
     <string name="logs_search_placeholder">搜索日志</string>
     <string name="logs_level_all">全部</string>
     <string name="logs_empty">暂无日志</string>
+
+    <!-- Quick Settings Tile & Home Widget -->
+    <string name="tile_label">Pomora 专注</string>
+    <string name="tile_subtitle_idle">点击开始专注</string>
+    <string name="widget_label">Pomora 番茄钟</string>
+    <string name="widget_description">展示今日专注时长、每日目标进度与一键开始/暂停</string>
+    <string name="widget_action_start">开始</string>
+    <string name="widget_today_focus">今日专注 %1$s</string>
+    <string name="widget_today_with_goal">今日专注 %1$s / %2$s</string>
 </resources>

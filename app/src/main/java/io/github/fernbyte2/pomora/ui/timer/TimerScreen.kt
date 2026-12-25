@@ -62,8 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.fernbyte2.pomora.DetailDestination
 import io.github.fernbyte2.pomora.R
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
+import io.github.fernbyte2.pomora.openDetail
 import io.github.fernbyte2.pomora.timer.TimerUiState
 import io.github.fernbyte2.pomora.ui.navigation.LocalBottomBarInset
 import io.github.fernbyte2.pomora.ui.util.HmcStyleTokens
@@ -102,6 +105,8 @@ fun TimerScreen(
     val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val selectedTaskId by viewModel.selectedTaskId.collectAsStateWithLifecycle()
+    val timerPlans by viewModel.timerPlans.collectAsStateWithLifecycle()
+    val activeTimerPlan by viewModel.activeTimerPlan.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -112,6 +117,7 @@ fun TimerScreen(
     val shouldKeepScreenOn = keepScreenOn && state.status == TimerStatus.RUNNING && isTimerPageVisible
     var requestedNotificationOnce by rememberSaveable { mutableStateOf(false) }
     var showTaskPicker by rememberSaveable { mutableStateOf(false) }
+    var showPlanPicker by rememberSaveable { mutableStateOf(false) }
 
     // 仅在计时页可见且运行中设置 View 级 keepScreenOn：无需额外权限，暂停或切走自动释放。
     DisposableEffect(view, shouldKeepScreenOn) {
@@ -168,18 +174,22 @@ fun TimerScreen(
         if (isWideLayout()) {
             TimerScreenWide(
                 state = state,
+                activePlan = activeTimerPlan,
                 viewModel = viewModel,
                 onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
                 onOpenTaskPicker = { showTaskPicker = true },
+                onOpenPlanPicker = { showPlanPicker = true },
             )
         } else {
             TimerScreenPortrait(
                 state = state,
+                activePlan = activeTimerPlan,
                 viewModel = viewModel,
                 onPrimaryAction = onPrimaryAction,
                 onReset = onReset,
                 onOpenTaskPicker = { showTaskPicker = true },
+                onOpenPlanPicker = { showPlanPicker = true },
             )
         }
 
@@ -218,15 +228,41 @@ fun TimerScreen(
             onDismiss = { showTaskPicker = false },
         )
     }
+
+    if (showPlanPicker) {
+        TimerPlanPickerDialog(
+            plans = timerPlans,
+            activePlanId = activeTimerPlan?.id,
+            onSelectPlan = { plan ->
+                val deferred = viewModel.selectTimerPlan(plan)
+                showPlanPicker = false
+                if (deferred) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.timer_plan_next_phase_notice),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+            },
+            onManagePlans = {
+                showPlanPicker = false
+                context.openDetail(DetailDestination.TimerPlans)
+            },
+            onDismiss = { showPlanPicker = false },
+        )
+    }
 }
 
 @Composable
 private fun TimerScreenPortrait(
     state: TimerUiState,
+    activePlan: TimerPlan?,
     viewModel: TimerViewModel,
     onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
     onOpenTaskPicker: () -> Unit,
+    onOpenPlanPicker: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -246,7 +282,11 @@ private fun TimerScreenPortrait(
         ) {
             Spacer(Modifier.height(16.dp))
 
-            PhaseHeader(state = state)
+            PhaseHeader(
+                state = state,
+                activePlan = activePlan,
+                onOpenPlanPicker = onOpenPlanPicker,
+            )
 
             BoxWithConstraints(
                 modifier = Modifier
@@ -287,10 +327,12 @@ private fun TimerScreenPortrait(
 @Composable
 private fun TimerScreenWide(
     state: TimerUiState,
+    activePlan: TimerPlan?,
     viewModel: TimerViewModel,
     onPrimaryAction: () -> Unit,
     onReset: () -> Unit,
     onOpenTaskPicker: () -> Unit,
+    onOpenPlanPicker: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
 
@@ -337,6 +379,13 @@ private fun TimerScreenWide(
                     style = MiuixTheme.textStyles.footnote1,
                     color = colors.onSurfaceVariantSummary,
                 )
+                if (activePlan != null) {
+                    Spacer(Modifier.height(8.dp))
+                    PlanPillChip(
+                        plan = activePlan,
+                        onClick = onOpenPlanPicker,
+                    )
+                }
 
                 Spacer(Modifier.height(14.dp))
                 TimerSessionCard(
@@ -567,7 +616,11 @@ private fun TaskPickerRow(
 }
 
 @Composable
-private fun PhaseHeader(state: TimerUiState) {
+private fun PhaseHeader(
+    state: TimerUiState,
+    activePlan: TimerPlan?,
+    onOpenPlanPicker: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     Text(
         text = stringResource(state.phase.labelRes),
@@ -580,6 +633,95 @@ private fun PhaseHeader(state: TimerUiState) {
         style = MiuixTheme.textStyles.footnote1,
         color = colors.onSurfaceVariantSummary,
     )
+    if (activePlan != null) {
+        Spacer(Modifier.height(8.dp))
+        PlanPillChip(
+            plan = activePlan,
+            onClick = onOpenPlanPicker,
+        )
+    }
+}
+
+@Composable
+private fun PlanPillChip(
+    plan: TimerPlan,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.surfaceContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "${plan.name} · ${plan.workMinutes}/${plan.shortBreakMinutes}",
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            imageVector = MiuixIcons.ChevronForward,
+            contentDescription = stringResource(R.string.timer_plan_picker_title),
+            modifier = Modifier.size(12.dp),
+            tint = colors.onSurfaceVariantActions,
+        )
+    }
+}
+
+@Composable
+private fun TimerPlanPickerDialog(
+    plans: List<TimerPlan>,
+    activePlanId: Long?,
+    onSelectPlan: (TimerPlan) -> Unit,
+    onManagePlans: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    OverlayDialog(
+        show = true,
+        title = stringResource(R.string.timer_plan_picker_title),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(plans, key = { it.id }) { plan ->
+                    TaskPickerRow(
+                        title = plan.name,
+                        trailingText = "${plan.workMinutes}/${plan.shortBreakMinutes}/${plan.longBreakMinutes}",
+                        selected = plan.id == activePlanId,
+                        onClick = { onSelectPlan(plan) },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(R.string.timer_plan_manage_action),
+                    onClick = onManagePlans,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -9,8 +9,10 @@ import io.github.fernbyte2.pomora.service.AndroidPhaseAlarmScheduler
 import io.github.fernbyte2.pomora.service.DndController
 import io.github.fernbyte2.pomora.service.PhaseAlarmScheduler
 import io.github.fernbyte2.pomora.service.PhaseAlerter
+import io.github.fernbyte2.pomora.service.PomoraTileService
 import io.github.fernbyte2.pomora.service.TimerNotificationState
 import io.github.fernbyte2.pomora.service.TimerService
+import io.github.fernbyte2.pomora.widget.PomoraWidgetProvider
 import io.github.fernbyte2.pomora.util.AndroidTimerClock
 import io.github.fernbyte2.pomora.util.TimerClock
 import io.github.fernbyte2.pomora.util.TimerEvent
@@ -668,6 +670,7 @@ class TimerController(
                 applyDnd()
             }
         }
+        notifyExternalSurfaces()
     }
 
     /**
@@ -690,6 +693,7 @@ class TimerController(
         applyDnd()
         syncAlarm()
         persistSnapshot()
+        notifyExternalSurfaces()
         when (machine.status) {
             TimerStatus.RUNNING -> {
                 startTicker()
@@ -797,7 +801,14 @@ class TimerController(
         stopTicker()
         ensureService()
         syncService(force = true)
+        notifyExternalSurfaces()
         return dbWriteJob
+    }
+
+    /** 仅在状态跃迁时通知系统快捷磁贴与桌面小组件刷新（绝不在 200ms tick 中调用）。 */
+    private fun notifyExternalSurfaces() {
+        PomoraTileService.requestUpdate(app)
+        PomoraWidgetProvider.requestUpdate(app)
     }
 
     private fun buildPendingAbandonOrNull(): PendingAbandon? {

@@ -6,9 +6,11 @@ import androidx.room.withTransaction
 import io.github.fernbyte2.pomora.data.backup.BackupSettingsSnapshot
 import io.github.fernbyte2.pomora.data.db.AppDatabase
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
 import io.github.fernbyte2.pomora.data.repository.SessionRepository
 import io.github.fernbyte2.pomora.data.repository.StatsOverview
 import io.github.fernbyte2.pomora.data.repository.TaskRepository
+import io.github.fernbyte2.pomora.data.repository.TimerPlanRepository
 import io.github.fernbyte2.pomora.data.repository.TimerSessionWriter
 import io.github.fernbyte2.pomora.logger.FileLogger
 import io.github.fernbyte2.pomora.settings.AppLanguage
@@ -19,6 +21,8 @@ import io.github.fernbyte2.pomora.timer.DataStoreActiveTimerStorage
 import io.github.fernbyte2.pomora.timer.TimerController
 import io.github.fernbyte2.pomora.util.TimerConfig
 import io.github.fernbyte2.pomora.util.TimerStatus
+import io.github.fernbyte2.pomora.util.appLocalizedContext
+import io.github.fernbyte2.pomora.widget.PomoraWidgetProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,10 @@ class PomoraApplication : Application() {
     val taskRepository: TaskRepository by lazy { TaskRepository(database.taskDao()) }
 
     val sessionRepository: SessionRepository by lazy { SessionRepository(database.sessionDao()) }
+
+    val timerPlanRepository: TimerPlanRepository by lazy {
+        TimerPlanRepository(database.timerPlanDao())
+    }
 
     val timerSessionWriter: TimerSessionWriter by lazy {
         TimerSessionWriter(
@@ -128,9 +136,32 @@ class PomoraApplication : Application() {
         _vibrationAmplitude.value = applied.vibrationAmplitude
         _keepScreenOn.value = applied.keepScreenOn
         _blurEffectsEnabled.value = applied.blurEffectsEnabled
+        _activePlanId.value = applied.activePlanId
         if (timerControllerInitialized) {
             timerController.refreshNotificationLanguage()
             timerController.syncDnd()
+        }
+    }
+
+    /**
+     * 备份恢复后重新同步多套计时方案与当前激活方案（兼容 v1 / v2 / v3 恢复路径）。
+     */
+    internal suspend fun syncTimerPlansAfterRestore(preferredActivePlanId: Long?) {
+        val defaultName = appLocalizedContext().getString(R.string.timer_plan_default_name)
+        val plans = timerPlanRepository.ensureDefaultPlan(
+            defaultName = defaultName,
+            initialConfig = persistedTimerConfig,
+        )
+        val resolved = plans.firstOrNull { it.id == preferredActivePlanId } ?: plans.first()
+        _timerPlans.value = plans
+        _activePlanId.value = resolved.id
+        _activeTimerPlan.value = resolved
+        settings.setActivePlanId(resolved.id)
+        val resolvedConfig = resolved.toTimerConfig()
+        persistedTimerConfig = resolvedConfig
+        settings.setTimerConfig(resolvedConfig)
+        if (!_fastTimerEnabled.value) {
+            _timerConfig.value = resolvedConfig
         }
     }
 
@@ -254,6 +285,21 @@ class PomoraApplication : Application() {
     /** 是否启用毛玻璃与动态背景效果（默认开）。 */
     val blurEffectsEnabled: StateFlow<Boolean> = _blurEffectsEnabled.asStateFlow()
 
+    private val _timerPlans = MutableStateFlow<List<TimerPlan>>(emptyList())
+
+    /** 全部计时方案列表。 */
+    val timerPlans: StateFlow<List<TimerPlan>> = _timerPlans.asStateFlow()
+
+    private val _activePlanId = MutableStateFlow<Long?>(null)
+
+    /** 当前激活的计时方案 ID。 */
+    val activePlanId: StateFlow<Long?> = _activePlanId.asStateFlow()
+
+    private val _activeTimerPlan = MutableStateFlow<TimerPlan?>(null)
+
+    /** 当前激活的计时方案详情。 */
+    val activeTimerPlan: StateFlow<TimerPlan?> = _activeTimerPlan.asStateFlow()
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _sessionsRevision = MutableStateFlow(0L)
@@ -304,7 +350,96 @@ class PomoraApplication : Application() {
         // 用户主动改时长，就等于放弃快速计时：否则改了滑块却看不到任何变化。
         _fastTimerEnabled.value = false
         _timerConfig.value = config
-        appScope.launch { settings.setTimerConfig(config) }
+        val currentPlan = _activeTimerPlan.value
+        val updatedPlan = currentPlan?.copy(
+            workMinutes = AppSettings.clampWorkMinutes((config.workMillis / 60_000L).toInt()),
+            shortBreakMinutes = AppSettings.clampShortBreakMinutes((config.shortBreakMillis / 60_000L).toInt()),
+            longBreakMinutes = AppSettings.clampLongBreakMinutes((config.longBreakMillis / 60_000L).toInt()),
+            longBreakInterval = AppSettings.clampLongBreakInterval(config.longBreakInterval),
+        )
+        if (updatedPlan != null) {
+            _activeTimerPlan.value = updatedPlan
+        }
+        appScope.launch {
+            settings.setTimerConfig(config)
+            if (updatedPlan != null) {
+                timerPlanRepository.update(updatedPlan)
+            }
+        }
+    }
+
+    /** 切换当前激活的计时方案；若正在计时/暂停/响铃，由 [TimerController] 在下一阶段平滑生效。 */
+    fun selectTimerPlan(plan: TimerPlan) {
+        val config = plan.toTimerConfig()
+        _activePlanId.value = plan.id
+        _activeTimerPlan.value = plan
+        persistedTimerConfig = config
+        _fastTimerEnabled.value = false
+        _timerConfig.value = config
+        appScope.launch {
+            settings.setActivePlanId(plan.id)
+            settings.setTimerConfig(config)
+        }
+    }
+
+    /** 新建自定义或模板计时方案，可选创建后立即激活。 */
+    fun createTimerPlan(
+        name: String,
+        workMinutes: Int,
+        shortBreakMinutes: Int,
+        longBreakMinutes: Int,
+        longBreakInterval: Int,
+        selectAfterCreate: Boolean = false,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        appScope.launch {
+            val created = timerPlanRepository.create(
+                name = trimmed,
+                workMinutes = workMinutes,
+                shortBreakMinutes = shortBreakMinutes,
+                longBreakMinutes = longBreakMinutes,
+                longBreakInterval = longBreakInterval,
+            )
+            if (selectAfterCreate) {
+                selectTimerPlan(created)
+            }
+        }
+    }
+
+    /** 更新计时方案名称与时长；若正在编辑当前激活方案，立即同步配置流与 DataStore。 */
+    fun updateTimerPlan(plan: TimerPlan) {
+        val clean = plan.sanitized()
+        if (clean.name.isEmpty()) return
+        val isActive = _activePlanId.value == clean.id
+        if (isActive) {
+            val config = clean.toTimerConfig()
+            _activeTimerPlan.value = clean
+            persistedTimerConfig = config
+            _fastTimerEnabled.value = false
+            _timerConfig.value = config
+        }
+        appScope.launch {
+            timerPlanRepository.update(clean)
+            if (isActive) {
+                settings.setTimerConfig(clean.toTimerConfig())
+            }
+        }
+    }
+
+    /**
+     * 删除计时方案（至少保留 1 套）。
+     *
+     * 若删掉的是当前激活方案，自动切回剩余列表的第一套方案。
+     */
+    fun deleteTimerPlan(planId: Long) {
+        appScope.launch {
+            val deleted = timerPlanRepository.deleteIfNotLast(planId)
+            if (deleted && _activePlanId.value == planId) {
+                val remaining = timerPlanRepository.getAll()
+                remaining.firstOrNull()?.let { selectTimerPlan(it) }
+            }
+        }
     }
 
     fun setDeveloperMode(enabled: Boolean) {
@@ -322,6 +457,7 @@ class PomoraApplication : Application() {
     fun setDailyGoalMinutes(minutes: Int) {
         _dailyGoalMinutes.value = minutes
         appScope.launch { settings.setDailyGoalMinutes(minutes) }
+        PomoraWidgetProvider.requestUpdate(this)
     }
 
     fun setRingEnabled(enabled: Boolean) {
@@ -435,6 +571,9 @@ class PomoraApplication : Application() {
                     _vibrationAmplitude.value = s.vibrationAmplitude
                     _keepScreenOn.value = s.keepScreenOn
                     _blurEffectsEnabled.value = s.blurEffectsEnabled
+                    if (s.activePlanId != null) {
+                        _activePlanId.value = s.activePlanId
+                    }
                     if (!firstSettingsLoaded.isCompleted) {
                         firstSettingsLoaded.complete(Unit)
                     }
@@ -453,6 +592,9 @@ class PomoraApplication : Application() {
                     object : InvalidationTracker.Observer(arrayOf("sessions", "tasks")) {
                         override fun onInvalidated(tables: Set<String>) {
                             _sessionsRevision.update { it + 1L }
+                            if ("sessions" in tables) {
+                                PomoraWidgetProvider.requestUpdate(this@PomoraApplication)
+                            }
                         }
                     }
                 )
@@ -464,6 +606,35 @@ class PomoraApplication : Application() {
             }.onFailure {
                 if (!initialStatsPreload.isCompleted) {
                     initialStatsPreload.complete(null)
+                }
+            }
+        }
+        // 初始化并持续订阅多套计时方案：老用户首次升级时若 timer_plans 为空，
+        // 自动把 DataStore 现有自定义时长迁移为默认方案（ID=1），保证原有配置一秒不差。
+        appScope.launch {
+            runCatching {
+                firstSettingsLoaded.await()
+                val defaultName = appLocalizedContext().getString(R.string.timer_plan_default_name)
+                timerPlanRepository.ensureDefaultPlan(
+                    defaultName = defaultName,
+                    initialConfig = persistedTimerConfig,
+                )
+                timerPlanRepository.observeAll().collect { plans ->
+                    _timerPlans.value = plans
+                    val active = plans.firstOrNull { it.id == _activePlanId.value } ?: plans.firstOrNull()
+                    if (active != null) {
+                        val idChanged = _activePlanId.value != active.id
+                        _activePlanId.value = active.id
+                        _activeTimerPlan.value = active
+                        if (idChanged) {
+                            settings.setActivePlanId(active.id)
+                        }
+                        val activeConfig = active.toTimerConfig()
+                        persistedTimerConfig = activeConfig
+                        if (!_fastTimerEnabled.value) {
+                            _timerConfig.value = activeConfig
+                        }
+                    }
                 }
             }
         }

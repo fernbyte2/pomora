@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.fernbyte2.pomora.PomoraApplication
 import io.github.fernbyte2.pomora.data.model.Task
+import io.github.fernbyte2.pomora.data.model.TimerPlan
 import io.github.fernbyte2.pomora.timer.TimerUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 「计时期间保持屏幕常亮」开关。 */
     val keepScreenOn: StateFlow<Boolean> = app.keepScreenOn
+
+    /** 全部计时方案列表。 */
+    val timerPlans: StateFlow<List<TimerPlan>> = app.timerPlans
+
+    /** 当前激活的计时方案。 */
+    val activeTimerPlan: StateFlow<TimerPlan?> = app.activeTimerPlan
 
     /** 未归档任务列表，供计时页任务选择弹窗使用（在 IO 线程惰性订阅 Room，不拖慢首帧）。 */
     val tasks: StateFlow<List<Task>> = flow {
@@ -59,6 +66,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun commitResetAbandon() = controller.commitResetAbandon()
 
     fun skip() = controller.skip()
+
+    /** 切换计时方案；返回 `true` 表示当前处于计时/暂停/响铃态，将在下一阶段生效。 */
+    fun selectTimerPlan(plan: TimerPlan): Boolean {
+        val deferred = app.isTimerBusyForRestore()
+        app.selectTimerPlan(plan)
+        return deferred
+    }
 
     /** 切换或取消当前关联任务，立即同步任务卡片与通知栏。 */
     fun selectTask(task: Task?) {

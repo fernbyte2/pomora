@@ -82,5 +82,30 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- 系统控制中心快捷设置磁贴：一键开始/暂停并展示当前阶段与剩余时间。 -->
+        <service
+            android:name=".service.PomoraTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_timer"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 桌面小组件：展示今日专注时长、目标进度与一键启停（运行中使用原生 Chronometer 零唤醒倒计时）。 -->
+        <receiver
+            android:name=".widget.PomoraWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pomora_info" />
+        </receiver>
     </application>
 </manifest>
